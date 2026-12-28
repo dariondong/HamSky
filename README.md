@@ -16,9 +16,10 @@
 - 卫星地图：离线世界地图、星下点轨迹、覆盖足迹、Maidenhead 网格、我的网格与收听报告网格
 - 卫星详情：实时天空图、方位/仰角/距离、下行多普勒、发射机列表、过境预报、公开听况
 - RSS 订阅：AMSAT、AMSAT-UK、ARRL 资讯；可逐条调用已配置的 AI 翻译标题和摘要
-- AI 研判：联网刷新公开数据后，调用 OpenAI 兼容接口生成守听建议
+- 推荐跟踪：整合实时听况、过境与 AI 联网结果，直接列出值得跟踪的卫星、下次过境、频率和“跟踪”按钮
+- AI 研判：使用模型服务自带的联网搜索（DeepSeek 的 `deepseek_web_search`，模型 `deepseek-flash`；通义千问的 `enable_search`）核对最新公开资讯，来源可在摘要中展开查看
 - 个性化：可更换头像；手动经纬度、Maidenhead 网格或前台 GPS 单次定位
-- QQ 9 浅色界面：灰白底、纯色平涂（无渐变）、首字母撞色头像；页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
+- QQ 9 浅色界面：灰白底、纯色平涂（无渐变）、白卡片；去掉多余的彩色装饰图标；页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
 
 ## 界面
 
@@ -28,7 +29,7 @@
 | 卫星库 | 卫星详情 | 卫星轨迹 | RSS 订阅 |
 | ![卫星库](docs/screenshots/catalog.png) | ![卫星详情](docs/screenshots/detail.png) | ![卫星轨迹](docs/screenshots/map.png) | ![RSS 订阅](docs/screenshots/rss.png) |
 
-参考 QQ 9 浅色界面的灰白底、白卡片、首字母头像与底部四栏导航；所有图标为 Material Icons 或项目自绘，不使用腾讯素材。本项目与腾讯、AMSAT、SatNOGS、CelesTrak 均无隶属关系。
+参考 QQ 9 浅色界面的灰白底、白卡片与底部四栏导航；界面只保留必要的功能性图标。本项目与腾讯、AMSAT、SatNOGS、CelesTrak 均无隶属关系。
 
 ## 下载
 
@@ -109,7 +110,7 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
 ## 隐私
 
-位置、呼号、关注列表、头像、RSS 缓存和 AI 译文都只保存在本机；不开启系统备份。AI 研判/翻译请求直接发送到用户配置的服务商；RSS 由手机直接访问发布源。
+位置、呼号、关注列表、头像、RSS 缓存和 AI 译文都只保存在本机；不开启系统备份。AI 研判（含服务端联网搜索）与翻译请求直接发送到用户配置的服务商；RSS 由手机直接访问发布源。
 
 ## 已知限制
 
@@ -117,7 +118,8 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 - 活动状态来自志愿者报告，不代表卫星此刻一定可通联
 - 听况通知使用 WorkManager 约 15 分钟检查一次，并受系统省电策略影响；过境提醒使用精确闹钟
 - Android 省电策略、厂商后台清理或用户强制停止应用可能影响通知
-- 地图为离线矢量轮廓，不含街道级底图；RSS 内容与翻译结果由外部来源/AI 提供，可能有误
+- 地图为离线矢量轮廓，不含街道级底图；RSS 内容、AI 联网结果与翻译由外部来源/AI 提供，可能有误
+- AI 联网搜索由服务商提供：DeepSeek 需 `deepseek-flash`，通义千问需支持 `enable_search`；其他兼容服务不保证支持
 
 ## 许可
 
