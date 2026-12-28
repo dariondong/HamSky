@@ -444,6 +444,22 @@ fun MeScreen(
             },
         )
     }
+    if (showAiLog) {
+        MeDialog(title = "AI 操作日志", onDismiss = { showAiLog = false }) {
+            Text(
+                text = "最近一次卫星活动检索",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = settings.aiActivityTrace.ifBlank {
+                    "暂无 AI 操作日志。到动态页的「卫星活动」点「AI 联网」后，这里会记录搜索卫星、创建活动和 AI 返回的过程。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     if (showLead) {
         SingleChoiceDialog(
             title = "提前多久提醒",
@@ -536,22 +552,6 @@ private fun ProfileCard(
                     QqTag("关注 $favoriteCount", QqGreen)
                 }
             }
-        }
-    }
-    if (showAiLog) {
-        MeDialog(title = "AI 操作日志", onDismiss = { showAiLog = false }) {
-            Text(
-                text = "最近一次卫星活动检索",
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = settings.aiActivityTrace.ifBlank {
-                    "暂无 AI 操作日志。到动态页的「卫星活动」点「AI 联网」后，这里会记录搜索卫星、创建活动和 AI 返回的过程。"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

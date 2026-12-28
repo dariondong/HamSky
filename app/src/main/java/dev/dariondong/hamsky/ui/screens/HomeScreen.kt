@@ -394,6 +394,10 @@ private fun HeroCard(
                 QqTag("AI", QqViolet)
                 Spacer(Modifier.width(6.dp))
             }
+            if (pass?.hasSstv == true) {
+                QqTag("SSTV", QqViolet)
+                Spacer(Modifier.width(6.dp))
+            }
             if (activeNow) {
                 QqTag("LIVE", QqGreen, filled = true)
             }

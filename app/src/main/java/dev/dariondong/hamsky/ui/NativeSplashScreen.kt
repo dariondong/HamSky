@@ -367,14 +367,11 @@ private fun DrawScope.drawSplash(
             }
 
             if (logo != null && appear > 0f) {
-                withTransform({ translate(0f, 0f) }) {
-                    drawImage(
-                        image = logo,
-                        topLeft = Offset(0f, 0f),
-                        size = Size(1024f, 1024f),
-                        alpha = appear,
-                    )
-                }
+                drawImage(
+                    image = logo,
+                    topLeft = Offset(0f, 0f),
+                    alpha = appear,
+                )
                 val preGlow = exp(-((t - 0.24f) / 0.24f).pow(2f)) * 0.55f
                 val orbitPulse = exp(-((t - 1.62f) / 0.34f).pow(2f)) * 0.42f
                 drawCircle(

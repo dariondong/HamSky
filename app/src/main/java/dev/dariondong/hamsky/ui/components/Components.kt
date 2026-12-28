@@ -773,6 +773,10 @@ fun PassCard(
                         Spacer(Modifier.width(4.dp))
                         QqTag("AI", QqViolet)
                     }
+                    if (pass.hasSstv) {
+                        Spacer(Modifier.width(4.dp))
+                        QqTag("SSTV", QqViolet)
+                    }
                     if (inProgress) {
                         Spacer(Modifier.width(4.dp))
                         QqTag("进行中", QqBlue)
