@@ -24,6 +24,7 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -284,7 +285,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                     }
                 }
                 if (loginError != null) return@withContext FetchOutcome(targetName, label, null, loginError)
-                if (cookieJar.loadForRequest(HttpUrl.get(SPACE_TRACK_LOGIN_URL)).isEmpty()) {
+                if (cookieJar.loadForRequest(SPACE_TRACK_LOGIN_URL.toHttpUrl()).isEmpty()) {
                     return@withContext FetchOutcome(targetName, label, null, "登录失败，请检查账号或密码")
                 }
 
@@ -313,6 +314,12 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                 FetchOutcome(targetName, label, null, shortError(t))
             }
         }
+
+    fun clearSpaceTrackCache() {
+        File(cacheDir, "space_track.tle").delete()
+        dataPrefs.edit().putLong(KEY_LAST_SPACE_TRACK, 0L).apply()
+        _snapshot.value = buildSnapshot()
+    }
 
     private fun amsatCatalogNorads(): List<Int> {
         val names = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))

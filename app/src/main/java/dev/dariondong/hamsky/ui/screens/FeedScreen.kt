@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -310,6 +311,10 @@ private fun ActivityPage(
     val hasKey = settings.aiApiKey.isNotBlank()
     val tickNow by rememberNow(intervalMs = if (ui.aiActivityLoading) 1000L else 60_000L)
     val satelliteLookup = remember(ui.satellites) { AiSatelliteLookup(ui.satellites) }
+    var showTrace by remember { mutableStateOf(true) }
+    LaunchedEffect(ui.aiActivityLoading) {
+        if (ui.aiActivityLoading) showTrace = true
+    }
     val cards = remember(settings.aiActivitiesJson, nowMs / 60_000) {
         decodeActivities(settings.aiActivitiesJson).activities
             .filterNot { it.isExpired(nowMs) }
@@ -368,11 +373,28 @@ private fun ActivityPage(
                 )
             }
         }
-        if (ui.aiActivityTrace.isNotEmpty()) {
+        if (showTrace && ui.aiActivityTrace.isNotEmpty()) {
             item(key = "activity-trace") {
                 SoftCard(contentPadding = PaddingValues(14.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("AI 本次操作日志", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "AI 本次操作日志",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { showTrace = false },
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "关闭 AI 操作日志",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                         Text(
                             text = ui.aiActivityTrace.joinToString("\n"),
                             style = MaterialTheme.typography.bodySmall,

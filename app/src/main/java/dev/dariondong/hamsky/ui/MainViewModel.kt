@@ -466,6 +466,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSpaceTrack(user: String, password: String) {
         settingsStore.setSpaceTrack(user, password)
         if (user.isBlank()) {
+            repository.clearSpaceTrackCache()
             postMessage("Space-Track 已关闭")
         } else {
             postMessage("Space-Track 已配置，正在刷新轨道")
