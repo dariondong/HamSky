@@ -191,14 +191,14 @@ class AiClient {
         }.getOrNull()
         val content = message?.get("content")?.jsonPrimitive?.contentOrNull
         if (content.isNullOrBlank()) throw AiException("AI 服务没有返回可用内容")
-        val base = content.trim()
-        if (searchMode == SearchMode.NONE) return@withContext base
+        val answer = content.trim()
+        if (searchMode == SearchMode.NONE) return@withContext answer
         val sources = extractSources(message)
-        if (sources.isEmpty()) return@withContext base
+        if (sources.isEmpty()) return@withContext answer
         val sourceText = sources.take(6).joinToString("\n") { (url, title) ->
             if (title.isBlank() || title == url) "· $url" else "· $title\n  $url"
         }
-        "$base\n\n来源：\n$sourceText"
+        "$answer\n\n来源：\n$sourceText"
     }
 
     private fun extractSources(message: JsonObject?): List<Pair<String, String>> {
