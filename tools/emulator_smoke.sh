@@ -86,10 +86,13 @@ capture_ui() {
     && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 || true
 }
 
+adb shell settings put global animator_duration_scale 1 || true
 adb shell am start -W -n dev.dariondong.hamsky/.MainActivity
 sleep 0.8
 shot 00-splash.png
-sleep 9
+sleep 3
+adb shell settings put global animator_duration_scale 0 || true
+sleep 6
 dismiss_anr
 adb shell am start -W -n dev.dariondong.hamsky/.MainActivity >/dev/null 2>&1 || true
 sleep 6
