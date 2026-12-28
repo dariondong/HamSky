@@ -90,6 +90,14 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           ls -lh dist
 
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.dist.outputs.version }}"
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -x "${APKSIGNER}"
+          "${APKSIGNER}" verify --verbose --print-certs "dist/HamSky-v${VERSION}.apk"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
