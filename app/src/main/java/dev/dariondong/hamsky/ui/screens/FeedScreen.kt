@@ -401,9 +401,16 @@ private fun ActivityPage(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (card.satellites.isNotEmpty()) {
+                        val linkedNames = if (card.satelliteNorads.isNotEmpty()) {
+                            card.satelliteNorads.mapNotNull { id ->
+                                ui.satellites.firstOrNull { it.noradId == id }?.name
+                            }.ifEmpty { card.satellites }
+                        } else {
+                            card.satellites
+                        }
+                        if (linkedNames.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                card.satellites.forEach { name ->
+                                linkedNames.forEach { name ->
                                     val sat = findSatelliteForAiName(name, ui.satellites)
                                     val next = sat?.let { found ->
                                         ui.passes

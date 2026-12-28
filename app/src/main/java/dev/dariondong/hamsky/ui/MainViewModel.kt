@@ -144,10 +144,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) { activitiesJson, satellites ->
         val activities = decodeActivities(activitiesJson)
         val now = System.currentTimeMillis()
-        val names = activities.activities
-            .filterNot { it.isExpired(now) }
-            .flatMap { it.satellites }
-        aiSatelliteNorads(names, satellites)
+        val active = activities.activities.filterNot { it.isExpired(now) }
+        val names = active.flatMap { it.satellites }
+        val ids = active.flatMap { it.satelliteNorads }.toSet() +
+            aiSatelliteNorads(names, satellites)
+        ids
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val navAndAi = combine(_nav, _ai, aiFlaggedNorads) { nav, ai, flags ->

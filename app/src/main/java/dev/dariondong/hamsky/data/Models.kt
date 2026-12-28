@@ -109,6 +109,7 @@ data class SatelliteActivity(
     val source: String = "",
     @SerialName("starts_at") val startsAt: String = "",
     @SerialName("ends_at") val endsAt: String = "",
+    @SerialName("satellite_norads") val satelliteNorads: List<Int> = emptyList(),
 )
 
 @Serializable

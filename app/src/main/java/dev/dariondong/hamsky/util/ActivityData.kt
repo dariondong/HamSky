@@ -29,6 +29,19 @@ private fun JsonObject.firstString(vararg keys: String): String {
     return ""
 }
 
+private fun JsonObject.intList(vararg keys: String): List<Int> {
+    for (key in keys) {
+        val element = this[key] ?: continue
+        return when (element) {
+            is JsonArray -> element.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
+            is JsonPrimitive -> element.content.split('、', ',', '，', '/')
+                .mapNotNull { it.trim().toIntOrNull() }
+            else -> emptyList()
+        }
+    }
+    return emptyList()
+}
+
 private fun JsonObject.stringList(vararg keys: String): List<String> {
     for (key in keys) {
         val element = this[key] ?: continue
@@ -69,6 +82,7 @@ fun decodeActivities(text: String): SatelliteActivities {
             source = obj.firstString("source", "url", "link"),
             startsAt = obj.firstString("starts_at", "startsAt", "start"),
             endsAt = obj.firstString("ends_at", "endsAt", "end"),
+            satelliteNorads = obj.intList("satellite_norads", "satelliteNorads", "norad_ids"),
         )
     }
     return SatelliteActivities(list)
@@ -165,6 +179,7 @@ fun mergeActivities(
                 source = fresh.source.ifBlank { old.source },
                 startsAt = fresh.startsAt.ifBlank { old.startsAt },
                 endsAt = fresh.endsAt.ifBlank { old.endsAt },
+                satelliteNorads = (old.satelliteNorads + fresh.satelliteNorads).distinct(),
             )
         }
     }
