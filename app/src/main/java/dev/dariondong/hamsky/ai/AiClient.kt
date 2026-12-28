@@ -486,7 +486,9 @@ class AiClient {
             lastContent = (message["content"] as? JsonPrimitive)?.contentOrNull?.trim()
             val toolCalls = message["tool_calls"] as? JsonArray
             if (toolCalls.isNullOrEmpty()) {
-                if (!lastContent.isNullOrBlank()) {
+                if (!usedTools) {
+                    onTrace("模型未调用函数工具")
+                } else if (!lastContent.isNullOrBlank()) {
                     onTrace("AI 返回：${lastContent.take(300)}")
                 } else {
                     onTrace("AI 已结束工具调用")
