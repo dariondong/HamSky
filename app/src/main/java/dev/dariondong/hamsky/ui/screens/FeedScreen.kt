@@ -202,7 +202,7 @@ fun FeedScreen(
                 FeedSection.REPORTS -> ReportsPage(
                     ui = ui,
                     nowMs = now,
-                    onAskActivities = onAskActivities,
+                    onAskAi = onAskAi,
                     onOpenAiSettings = onOpenAiSettings,
                     onOpenSatellite = onOpenSatellite,
                     onToggleFavorite = onToggleFavorite,
@@ -210,7 +210,7 @@ fun FeedScreen(
                 FeedSection.ACTIVITY -> ActivityPage(
                     ui = ui,
                     nowMs = now,
-                    onAskAi = onAskAi,
+                    onAskActivities = onAskActivities,
                     onOpenAiSettings = onOpenAiSettings,
                     onOpenSatellite = onOpenSatellite,
                 )
