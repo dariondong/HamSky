@@ -254,7 +254,7 @@ fun DetailScreen(
             } else {
                 items(
                     passesForSat.take(8),
-                    key = { "detail-pass-${it.aosMs}" },
+                    key = { "detail-pass-${it.aosMs / 300_000L}" },
                 ) { pass ->
                     PassCard(
                         pass = pass,

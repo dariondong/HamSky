@@ -309,7 +309,7 @@ fun PassScreen(
                         QqTag("${passes.size} 场")
                     }
                 }
-                items(passes, key = { "pass-${it.noradId}-${it.aosMs}" }) { pass ->
+                items(passes, key = { "pass-${it.noradId}-${it.aosMs / 300_000L}" }) { pass ->
                     SwipeablePassCard(
                         pass = pass,
                         nowMs = now,

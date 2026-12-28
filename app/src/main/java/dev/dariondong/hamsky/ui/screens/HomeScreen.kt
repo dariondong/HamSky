@@ -237,7 +237,7 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(upcoming.take(3), key = { "pass-${it.noradId}-${it.aosMs}" }) { pass ->
+            items(upcoming.take(3), key = { "pass-${it.noradId}-${it.aosMs / 300_000L}" }) { pass ->
                 PassCard(
                     pass = pass,
                     nowMs = now,
@@ -401,6 +401,7 @@ private fun HeroCard(
                             slideOutVertically(tween(140)) { -it / 8 }
                         ) using SizeTransform(clip = true)
             },
+            contentKey = { it.contentKey },
             label = "hero-pass-state",
         ) { snapshot ->
             val activePasses = snapshot.active
@@ -524,7 +525,21 @@ private fun HeroCard(
 private data class HeroPassState(
     val active: List<PassWindow>,
     val next: PassWindow?,
-)
+) {
+    /**
+     * Ignore millisecond AOS drift when deciding whether to animate. Opening
+     * another page can recompute the same passes with a slightly different
+     * start time; the countdown should not replay its entrance animation.
+     */
+    val contentKey: String
+        get() {
+            val activeKey = active.joinToString("|") {
+                "${it.noradId}:${it.aosMs / 300_000L}"
+            }
+            val nextKey = next?.let { "${it.noradId}:${it.aosMs / 300_000L}" } ?: ""
+            return "$activeKey#$nextKey"
+        }
+}
 
 @Composable
 private fun ActivePassHeroRow(

@@ -363,7 +363,15 @@ private data class DeskPassState(
     val ready: Boolean,
     val current: PassWindow?,
     val next: PassWindow?,
-)
+) {
+    val contentKey: String
+        get() = when {
+            !ready -> "loading"
+            current != null -> "current:${current.noradId}:${current.aosMs / 300_000L}"
+            next != null -> "next:${next.noradId}:${next.aosMs / 300_000L}"
+            else -> "empty"
+        }
+}
 
 @Composable
 private fun DeskPassSummary(
@@ -398,6 +406,7 @@ private fun DeskPassSummary(
                             slideOutVertically(tween(140)) { -it / 8 }
                         ) using SizeTransform(clip = true)
             },
+            contentKey = { it.contentKey },
             label = "desk-pass-state",
         ) { snapshot ->
             Column(
