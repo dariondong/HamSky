@@ -1,0 +1,529 @@
+package dev.dariondong.hamsky.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.parodison.orbit.core.satellite.ObserverCoordinates
+import com.parodison.orbit.core.satellite.toSatellite
+import dev.dariondong.hamsky.data.PassWindow
+import dev.dariondong.hamsky.data.ReportInfo
+import dev.dariondong.hamsky.data.SatInfo
+import dev.dariondong.hamsky.ui.UiState
+import dev.dariondong.hamsky.ui.components.ActivityChip
+import dev.dariondong.hamsky.ui.components.EmptyState
+import dev.dariondong.hamsky.ui.components.PassCard
+import dev.dariondong.hamsky.ui.components.PolarPlot
+import dev.dariondong.hamsky.ui.components.QqTag
+import dev.dariondong.hamsky.ui.components.ReportStatusChip
+import dev.dariondong.hamsky.ui.components.SatelliteBadge
+import dev.dariondong.hamsky.ui.components.SectionHeader
+import dev.dariondong.hamsky.ui.components.SoftCard
+import dev.dariondong.hamsky.ui.components.rememberNow
+import dev.dariondong.hamsky.ui.theme.QqBlue
+import dev.dariondong.hamsky.ui.theme.QqGreen
+import dev.dariondong.hamsky.util.azimuthCompass
+import dev.dariondong.hamsky.util.clockText
+import dev.dariondong.hamsky.util.countdownText
+import dev.dariondong.hamsky.util.dayLabel
+import dev.dariondong.hamsky.util.dopplerShiftHz
+import dev.dariondong.hamsky.util.formatFrequency
+import dev.dariondong.hamsky.util.formatFrequencyNarrow
+import dev.dariondong.hamsky.util.remainingText
+import dev.dariondong.hamsky.util.reportStatusLabel
+import dev.dariondong.hamsky.util.relativeText
+import kotlin.time.Instant
+import kotlin.math.abs
+
+@Composable
+fun DetailScreen(
+    ui: UiState,
+    onBack: () -> Unit,
+    onToggleFavorite: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sat = ui.selectedSatellite
+    val settings = ui.settings
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = "卫星详情",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (sat != null) {
+                val isFavorite = sat.noradId in settings.favorites
+                IconButton(onClick = { onToggleFavorite(sat.noradId) }) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = if (isFavorite) "取消关注" else "关注",
+                        tint = if (isFavorite) QqBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                }
+            }
+        }
+
+        if (sat == null) {
+            EmptyState(
+                title = "没有找到这颗卫星",
+                message = "它可能已经从当前业余卫星星历中移除，返回列表重新选择。",
+                actionLabel = "返回",
+                onAction = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
+
+        val now by rememberNow(intervalMs = 30_000L)
+        val passesForSat = remember(ui.passes, sat.noradId, now) {
+            ui.passes.filter { it.noradId == sat.noradId && it.losMs > now }.sortedBy { it.aosMs }
+        }
+        val recentReports = remember(ui.reports, sat.noradId) {
+            ui.reports.filter { it.noradId == sat.noradId }.take(6)
+        }
+        val favorite = sat.noradId in settings.favorites
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "detail-hero") {
+                DetailHero(sat = sat)
+            }
+
+            item(key = "detail-sky") {
+                LiveSkyCard(
+                    sat = sat,
+                    passes = passesForSat,
+                    settings = settings,
+                )
+            }
+
+            item(key = "detail-pass-title") {
+                SectionHeader("过境预报", trailing = "未来 48 小时")
+            }
+
+            if (passesForSat.isEmpty()) {
+                item(key = "detail-pass-empty") {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                        Text(
+                            text = "未来 48 小时没有高于 ${settings.minElevation}° 的过境。可以在「我的」降低最低仰角。",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(
+                    passesForSat.take(8),
+                    key = { "detail-pass-${it.aosMs}" },
+                ) { pass ->
+                    PassCard(
+                        pass = pass,
+                        nowMs = now,
+                        isFavorite = favorite,
+                        onClick = { },
+                        onToggleFavorite = { onToggleFavorite(sat.noradId) },
+                        showDay = true,
+                    )
+                }
+            }
+
+            item(key = "detail-tx-title") {
+                SectionHeader("发射机与频率", trailing = if (sat.transmitters.isEmpty()) null else "${sat.transmitters.size} 个")
+            }
+
+            item(key = "detail-tx") {
+                TransmitterCard(sat = sat)
+            }
+
+            item(key = "detail-activity-title") {
+                SectionHeader("公开听况", trailing = "最近 24 小时")
+            }
+
+            item(key = "detail-activity") {
+                ActivityCard(sat = sat, reports = recentReports, now = now)
+            }
+
+            item(key = "detail-credit") {
+                Text(
+                    text = "轨道：CelesTrak GP · 频率：SatNOGS DB · 听况：AMSAT Satellite Status。过境由本地 SGP4 推算，仅供规划。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailHero(sat: SatInfo) {
+    val uriHandler = LocalUriHandler.current
+    SoftCard(contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SatelliteBadge(sat.noradId, size = 60.dp)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = sat.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = sat.fullName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(6.dp))
+                ActivityChip(sat.activity)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            QqTag("NORAD ${sat.noradId}")
+            if (sat.objectId.isNotBlank()) QqTag(sat.objectId)
+            sat.primaryTransmitter?.let { tx ->
+                QqTag("${formatFrequency(tx.downlinkHz)} ${tx.mode}", QqBlue)
+            }
+        }
+        if (sat.amsatNames.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = sat.amsatNames.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!sat.website.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                onClick = { runCatching { uriHandler.openUri(sat.website!!) } },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            ) {
+                Text("AMSAT 卫星页面  ›", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveSkyCard(
+    sat: SatInfo,
+    passes: List<PassWindow>,
+    settings: dev.dariondong.hamsky.data.UserSettings,
+) {
+    val now by rememberNow(intervalMs = 1_000L)
+    val satellite = remember(sat.omm) { runCatching { sat.omm.toSatellite() }.getOrNull() }
+    val observer = remember(settings.observerLat, settings.observerLon, settings.observerAltM) {
+        ObserverCoordinates(
+            latitudeDeg = settings.observerLat,
+            longitudeDeg = settings.observerLon,
+            altitudeKm = settings.observerAltM / 1000.0,
+        )
+    }
+    val angles = remember(satellite, observer, now) {
+        satellite?.let {
+            runCatching { it.lookAnglesFrom(observer, Instant.fromEpochMilliseconds(now)) }.getOrNull()
+        }
+    }
+    val currentPass = passes.firstOrNull { now in it.aosMs..it.losMs }
+    val nextPass = passes.firstOrNull { it.aosMs > now }
+    val primary = sat.primaryTransmitter
+
+    SoftCard(contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("实时位置", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            when {
+                currentPass != null -> QqTag("正在过境", QqGreen)
+                angles != null && angles.elevationDeg >= 0 -> QqTag("地平线上", QqBlue)
+                else -> QqTag("地平线下", MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (angles == null) {
+            Text(
+                text = "无法用当前星历计算这颗卫星的位置。请刷新轨道数据。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@SoftCard
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PolarPlot(
+                azimuthDeg = angles.azimuthDeg,
+                elevationDeg = angles.elevationDeg,
+                modifier = Modifier.size(146.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MetricRow("仰角", "${angles.elevationDeg.toInt().coerceAtLeast(0)}°", if (angles.elevationDeg >= 0) null else "在地平线下")
+                MetricRow("方位", "${angles.azimuthDeg.toInt()}° ${azimuthCompass(angles.azimuthDeg)}")
+                MetricRow("距离", if (angles.rangeKm >= 1000) "${(angles.rangeKm / 1000).toInt()}k km" else "${angles.rangeKm.toInt()} km")
+                if (primary?.downlinkHz != null) {
+                    val shift = dopplerShiftHz(primary.downlinkHz!!, angles.rangeRateKmPerSec)
+                    val corrected = primary.downlinkHz!! + shift
+                    MetricRow(
+                        label = "多普勒",
+                        value = formatFrequencyNarrow(corrected),
+                        detail = "${if (shift >= 0) "+" else "−"}${abs(shift) / 1000.0}.${abs(shift) % 1000 / 100} kHz",
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        val line = when {
+            currentPass != null -> "正在过境 · 还剩 ${remainingText(now, currentPass.losMs)} · 最高 ${currentPass.maxElevation.toInt()}°"
+            nextPass != null -> "下一场 ${nextPass.aosMs.dayLabel(now)} ${nextPass.aosMs.clockText()} · 还有 ${countdownText(nextPass.aosMs, now).removeSuffix("后")} · 最高 ${nextPass.maxElevation.toInt()}°"
+            else -> "未来 48 小时暂无可见过境"
+        }
+        Text(
+            text = line,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "本地计算 · 频率为下行参考值，实际通联请按模式与多普勒微调",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+        )
+    }
+}
+
+@Composable
+private fun MetricRow(
+    label: String,
+    value: String,
+    detail: String? = null,
+) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransmitterCard(sat: SatInfo) {
+    val uriHandler = LocalUriHandler.current
+    val shown = sat.transmitters.take(8)
+    SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        if (shown.isEmpty()) {
+            Text(
+                text = "SatNOGS DB 暂无这颗卫星的活跃发射机记录。可以在 SatNOGS 或 AMSAT 页面查看最新频率。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            shown.forEachIndexed { index, tx ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QqTag(tx.mode, QqBlue)
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "↓ ${formatFrequency(tx.downlinkHz)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            tx.uplinkHz?.let {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "↑ ${formatFrequency(it)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (tx.description.isNotBlank() && tx.description != "—") {
+                            Text(
+                                text = tx.description,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    QqTag(dev.dariondong.hamsky.util.bandName(tx.downlinkHz), MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (sat.transmitters.size > shown.size) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Text(
+                    text = "另有 ${sat.transmitters.size - shown.size} 个发射机，完整列表见 SatNOGS DB。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+            }
+        }
+        if (!sat.website.isNullOrBlank()) {
+            TextButton(
+                onClick = { runCatching { uriHandler.openUri(sat.website!!) } },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            ) {
+                Text("查看卫星资料与频率  ›", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityCard(
+    sat: SatInfo,
+    reports: List<ReportInfo>,
+    now: Long,
+) {
+    SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.padding(vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActivityChip(sat.activity)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = sat.latestStatus?.let { reportStatusLabel(it) } ?: "暂无状态报告",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = buildString {
+                        sat.latestCallsign?.let { append("$it · ") }
+                        sat.latestGrid?.let { append("$it · ") }
+                        sat.latestReportMs?.let { append("${it.relativeText(now)}") }
+                    }.ifBlank { "等待 AMSAT 社区报告" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (sat.reportCount > 0) {
+                QqTag("历史 ${sat.reportCount} 条")
+            }
+        }
+        if (reports.isNotEmpty()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            reports.forEachIndexed { index, report ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
+                Row(
+                    modifier = Modifier.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReportStatusChip(report.status)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = report.callsign.ifBlank { "未知呼号" },
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (report.grid.isNotBlank()) {
+                        Text(
+                            text = report.grid,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = report.timeMs.relativeText(now),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}

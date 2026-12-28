@@ -1,0 +1,147 @@
+package dev.dariondong.hamsky.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * All user preferences live in app-private SharedPreferences. The AI key is
+ * deliberately never logged, exported, or backed up (allowBackup=false).
+ */
+class SettingsStore(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences("hamsky_settings", Context.MODE_PRIVATE)
+
+    private val _settings = MutableStateFlow(read())
+    val settings: StateFlow<UserSettings> = _settings.asStateFlow()
+
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        _settings.value = read()
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    private fun read(): UserSettings = UserSettings(
+        callsign = prefs.getString(KEY_CALLSIGN, DEFAULT_CALLSIGN) ?: DEFAULT_CALLSIGN,
+        observerLat = prefs.getString(KEY_LAT, DEFAULT_LAT.toString())?.toDoubleOrNull() ?: DEFAULT_LAT,
+        observerLon = prefs.getString(KEY_LON, DEFAULT_LON.toString())?.toDoubleOrNull() ?: DEFAULT_LON,
+        observerAltM = prefs.getString(KEY_ALT, DEFAULT_ALT.toString())?.toDoubleOrNull() ?: DEFAULT_ALT,
+        locationLabel = prefs.getString(KEY_LOCATION_LABEL, DEFAULT_LOCATION_LABEL) ?: DEFAULT_LOCATION_LABEL,
+        locationSource = prefs.getString(KEY_LOCATION_SOURCE, "default") ?: "default",
+        favorites = prefs.getString(KEY_FAVORITES, "")
+            ?.split(',')
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            ?.toSet()
+            ?: emptySet(),
+        leadMinutes = prefs.getInt(KEY_LEAD_MINUTES, 10),
+        minElevation = prefs.getInt(KEY_MIN_ELEVATION, 10),
+        notifyEnabled = prefs.getBoolean(KEY_NOTIFY_ENABLED, true),
+        notifyAtStart = prefs.getBoolean(KEY_NOTIFY_AT_START, true),
+        notifyScope = runCatching {
+            NotifyScope.valueOf(prefs.getString(KEY_NOTIFY_SCOPE, NotifyScope.FOLLOWED.name) ?: "FOLLOWED")
+        }.getOrDefault(NotifyScope.FOLLOWED),
+        aiBaseUrl = prefs.getString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL) ?: DEFAULT_AI_BASE_URL,
+        aiModel = prefs.getString(KEY_AI_MODEL, DEFAULT_AI_MODEL) ?: DEFAULT_AI_MODEL,
+        aiApiKey = prefs.getString(KEY_AI_API_KEY, "") ?: "",
+        aiBriefing = prefs.getString(KEY_AI_BRIEFING, "") ?: "",
+        aiBriefingAtMs = prefs.getLong(KEY_AI_BRIEFING_AT, 0L),
+    )
+
+    fun setCallsign(value: String) {
+        prefs.edit().putString(KEY_CALLSIGN, value.trim().uppercase()).apply()
+    }
+
+    fun setLocation(label: String, lat: Double, lon: Double, altM: Double, source: String) {
+        prefs.edit()
+            .putString(KEY_LOCATION_LABEL, label.trim().ifBlank { "自定义位置" })
+            .putString(KEY_LAT, lat.toString())
+            .putString(KEY_LON, lon.toString())
+            .putString(KEY_ALT, altM.toString())
+            .putString(KEY_LOCATION_SOURCE, source)
+            .apply()
+    }
+
+    fun setFavorites(ids: Set<Int>) {
+        prefs.edit().putString(KEY_FAVORITES, ids.sorted().joinToString(",")).apply()
+    }
+
+    fun setLeadMinutes(minutes: Int) {
+        prefs.edit().putInt(KEY_LEAD_MINUTES, minutes.coerceIn(0, 60)).apply()
+    }
+
+    fun setMinElevation(degrees: Int) {
+        prefs.edit().putInt(KEY_MIN_ELEVATION, degrees.coerceIn(0, 60)).apply()
+    }
+
+    fun setNotifyEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTIFY_ENABLED, enabled).apply()
+    }
+
+    fun setNotifyAtStart(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTIFY_AT_START, enabled).apply()
+    }
+
+    fun setNotifyScope(scope: NotifyScope) {
+        prefs.edit().putString(KEY_NOTIFY_SCOPE, scope.name).apply()
+    }
+
+    fun setAiConfig(baseUrl: String, model: String, apiKey: String) {
+        val current = _settings.value
+        val changed = current.aiBaseUrl != baseUrl || current.aiModel != model || current.aiApiKey != apiKey
+        val editor = prefs.edit()
+            .putString(KEY_AI_BASE_URL, baseUrl.trim().trimEnd('/'))
+            .putString(KEY_AI_MODEL, model.trim())
+            .putString(KEY_AI_API_KEY, apiKey.trim())
+        if (changed) {
+            editor.putString(KEY_AI_BRIEFING, "")
+            editor.putLong(KEY_AI_BRIEFING_AT, 0L)
+        }
+        editor.apply()
+    }
+
+    fun setAiBriefing(text: String, atMs: Long) {
+        prefs.edit()
+            .putString(KEY_AI_BRIEFING, text)
+            .putLong(KEY_AI_BRIEFING_AT, atMs)
+            .apply()
+    }
+
+    fun clearAiBriefing() {
+        prefs.edit()
+            .putString(KEY_AI_BRIEFING, "")
+            .putLong(KEY_AI_BRIEFING_AT, 0L)
+            .apply()
+    }
+
+    companion object {
+        const val DEFAULT_CALLSIGN = "BG7LZQ"
+        const val DEFAULT_LAT = 21.918
+        const val DEFAULT_LON = 110.853
+        const val DEFAULT_ALT = 30.0
+        const val DEFAULT_LOCATION_LABEL = "广东高州"
+        const val DEFAULT_AI_BASE_URL = "https://api.deepseek.com"
+        const val DEFAULT_AI_MODEL = "deepseek-chat"
+
+        private const val KEY_CALLSIGN = "callsign"
+        private const val KEY_LAT = "observer_lat"
+        private const val KEY_LON = "observer_lon"
+        private const val KEY_ALT = "observer_alt_m"
+        private const val KEY_LOCATION_LABEL = "location_label"
+        private const val KEY_LOCATION_SOURCE = "location_source"
+        private const val KEY_FAVORITES = "favorites"
+        private const val KEY_LEAD_MINUTES = "lead_minutes"
+        private const val KEY_MIN_ELEVATION = "min_elevation"
+        private const val KEY_NOTIFY_ENABLED = "notify_enabled"
+        private const val KEY_NOTIFY_AT_START = "notify_at_start"
+        private const val KEY_NOTIFY_SCOPE = "notify_scope"
+        private const val KEY_AI_BASE_URL = "ai_base_url"
+        private const val KEY_AI_MODEL = "ai_model"
+        private const val KEY_AI_API_KEY = "ai_api_key"
+        private const val KEY_AI_BRIEFING = "ai_briefing"
+        private const val KEY_AI_BRIEFING_AT = "ai_briefing_at"
+    }
+}

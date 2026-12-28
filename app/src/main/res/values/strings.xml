@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HamSky</string>
+    <string name="channel_pass_name">过境提醒</string>
+    <string name="channel_pass_description">关注卫星过境前和开始时的系统通知</string>
+</resources>

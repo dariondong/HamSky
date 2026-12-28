@@ -1,0 +1,380 @@
+package dev.dariondong.hamsky.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.dariondong.hamsky.HamSkyApp
+import dev.dariondong.hamsky.data.NotifyScope
+import dev.dariondong.hamsky.data.PassWindow
+import dev.dariondong.hamsky.data.RefreshResult
+import dev.dariondong.hamsky.data.ReportInfo
+import dev.dariondong.hamsky.data.SatInfo
+import dev.dariondong.hamsky.data.SummaryInfo
+import dev.dariondong.hamsky.data.UserSettings
+import dev.dariondong.hamsky.orbit.PassEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class AppTab(val label: String) {
+    HOME("星空"),
+    PASS("过境"),
+    FEED("动态"),
+    ME("我的"),
+}
+
+data class UiState(
+    val ready: Boolean = false,
+    val passesReady: Boolean = false,
+    val refreshing: Boolean = false,
+    val message: String? = null,
+    val permissionTick: Int = 0,
+    val settings: UserSettings = UserSettings(),
+    val satellites: List<SatInfo> = emptyList(),
+    val reports: List<ReportInfo> = emptyList(),
+    val summaries: List<SummaryInfo> = emptyList(),
+    val passes: List<PassWindow> = emptyList(),
+    val tab: AppTab = AppTab.HOME,
+    val selectedNorad: Int? = null,
+    val catalogOpen: Boolean = false,
+    val aiDialogRequested: Boolean = false,
+    val aiLoading: Boolean = false,
+    val aiError: String? = null,
+    val orbitalEpochMs: Long = 0L,
+    val gpFetchedAtMs: Long = 0L,
+    val activityFetchedAtMs: Long = 0L,
+    val txFetchedAtMs: Long = 0L,
+    val lastSyncMs: Long = 0L,
+    val fromBundledSeed: Boolean = true,
+) {
+    val selectedSatellite: SatInfo?
+        get() = selectedNorad?.let { id -> satellites.firstOrNull { it.noradId == id } }
+}
+
+private data class StatusState(
+    val ready: Boolean = false,
+    val passesReady: Boolean = false,
+    val refreshing: Boolean = false,
+    val message: String? = null,
+    val permissionTick: Int = 0,
+)
+
+private data class NavState(
+    val tab: AppTab = AppTab.HOME,
+    val selectedNorad: Int? = null,
+    val catalogOpen: Boolean = false,
+    val aiDialogRequested: Boolean = false,
+)
+
+private class AiUiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
+private data class PassInput(
+    val lat: Double,
+    val lon: Double,
+    val altM: Double,
+    val minElevation: Int,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val graph = (application as HamSkyApp).graph
+    private val settingsStore = graph.settingsStore
+    private val repository = graph.repository
+
+    private val _passes = MutableStateFlow<List<PassWindow>>(emptyList())
+    private val _status = MutableStateFlow(StatusState())
+    private val _nav = MutableStateFlow(NavState())
+    private val _ai = MutableStateFlow(AiUiState())
+    private var refreshJob: Job? = null
+
+    private val navAndAi = combine(_nav, _ai) { nav, ai -> nav to ai }
+
+    val uiState: StateFlow<UiState> = combine(
+        settingsStore.settings,
+        repository.snapshot,
+        _passes,
+        _status,
+        navAndAi,
+    ) { settings, snapshot, passes, status, navAi ->
+        val (nav, ai) = navAi
+        UiState(
+            ready = status.ready,
+            passesReady = status.passesReady,
+            refreshing = status.refreshing,
+            message = status.message,
+            permissionTick = status.permissionTick,
+            settings = settings,
+            satellites = snapshot.satellites,
+            reports = snapshot.reports,
+            summaries = snapshot.summaries,
+            passes = passes,
+            tab = nav.tab,
+            selectedNorad = nav.selectedNorad,
+            catalogOpen = nav.catalogOpen,
+            aiDialogRequested = nav.aiDialogRequested,
+            aiLoading = ai.loading,
+            aiError = ai.error,
+            orbitalEpochMs = snapshot.orbitalEpochMs,
+            gpFetchedAtMs = snapshot.gpFetchedAtMs,
+            activityFetchedAtMs = snapshot.activityFetchedAtMs,
+            txFetchedAtMs = snapshot.txFetchedAtMs,
+            lastSyncMs = snapshot.lastSyncMs,
+            fromBundledSeed = snapshot.fromBundledSeed,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
+
+    init {
+        viewModelScope.launch {
+            runCatching { repository.initialize() }
+                .onFailure { postMessage("载入数据失败：${it.message ?: "未知错误"}") }
+            _status.update { it.copy(ready = true) }
+            launchRefresh(force = false, announce = false)
+        }
+        watchPassInputs()
+    }
+
+    private fun watchPassInputs() {
+        viewModelScope.launch {
+            combine(
+                repository.snapshot.map { it.satellites }.distinctUntilChanged(),
+                settingsStore.settings.map {
+                    PassInput(it.observerLat, it.observerLon, it.observerAltM, it.minElevation)
+                }.distinctUntilChanged(),
+            ) { satellites, input -> satellites to input }
+                .collect { (satellites, input) ->
+                    if (satellites.isEmpty()) {
+                        _passes.value = emptyList()
+                        _status.update { it.copy(passesReady = true) }
+                        return@collect
+                    }
+                    _status.update { it.copy(passesReady = false) }
+                    val now = System.currentTimeMillis()
+                    val passes = withContext(Dispatchers.Default) {
+                        PassEngine.compute(
+                            satellites = satellites,
+                            observerLat = input.lat,
+                            observerLon = input.lon,
+                            observerAltKm = input.altM / 1000.0,
+                            fromMs = now - 30 * 60 * 1000L,
+                            windowHours = 48,
+                            minElevationDeg = input.minElevation,
+                            stepSeconds = 60,
+                        )
+                    }
+                    _passes.value = passes
+                    _status.update { it.copy(passesReady = true) }
+                    withContext(Dispatchers.IO) {
+                        graph.alarmScheduler.reschedule(passes, settingsStore.settings.value)
+                    }
+                }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Lifecycle and refresh
+    // -----------------------------------------------------------------------
+
+    fun onForeground() {
+        _status.update { it.copy(permissionTick = it.permissionTick + 1) }
+        if (_status.value.ready) launchRefresh(force = false, announce = false)
+    }
+
+    fun bumpPermissionTick() {
+        _status.update { it.copy(permissionTick = it.permissionTick + 1) }
+    }
+
+    fun refresh() {
+        launchRefresh(force = true, announce = true)
+    }
+
+    private fun launchRefresh(force: Boolean, announce: Boolean) {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
+            _status.update { it.copy(refreshing = true) }
+            val result = runCatching { repository.refreshIfStale(force) }
+                .getOrElse { RefreshResult(errors = listOf(it.message ?: "网络错误")) }
+            _status.update { state ->
+                val show = announce || repository.snapshot.value.satellites.isEmpty()
+                state.copy(
+                    refreshing = false,
+                    message = if (show) result.message else state.message,
+                )
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _status.update { it.copy(message = null) }
+    }
+
+    private fun postMessage(message: String) {
+        _status.update { it.copy(message = message) }
+    }
+
+    // -----------------------------------------------------------------------
+    // Navigation
+    // -----------------------------------------------------------------------
+
+    fun selectTab(tab: AppTab) {
+        _nav.update { it.copy(tab = tab) }
+    }
+
+    fun openCatalog() {
+        _nav.update { it.copy(catalogOpen = true) }
+    }
+
+    fun closeCatalog() {
+        _nav.update { it.copy(catalogOpen = false) }
+    }
+
+    fun openSatellite(noradId: Int) {
+        _nav.update { it.copy(selectedNorad = noradId) }
+    }
+
+    fun closeSatellite() {
+        _nav.update { it.copy(selectedNorad = null) }
+    }
+
+    fun openAiSettings() {
+        _nav.update { it.copy(tab = AppTab.ME, aiDialogRequested = true) }
+    }
+
+    fun consumeAiDialogRequest() {
+        _nav.update { it.copy(aiDialogRequested = false) }
+    }
+
+    // -----------------------------------------------------------------------
+    // Favorites and location
+    // -----------------------------------------------------------------------
+
+    fun toggleFavorite(noradId: Int) {
+        val current = settingsStore.settings.value.favorites
+        val adding = noradId !in current
+        val next = if (adding) current + noradId else current - noradId
+        settingsStore.setFavorites(next)
+        val name = repository.snapshot.value.satellites.firstOrNull { it.noradId == noradId }?.name
+            ?: "卫星"
+        postMessage(if (adding) "已关注 $name，过境前会提醒你" else "已取消关注 $name")
+        rescheduleAlarms()
+    }
+
+    /** One-tap onboarding: follow the three most-reported active satellites. */
+    fun followPopularActive() {
+        val active = repository.snapshot.value.satellites
+            .filter { it.isActive }
+            .sortedByDescending { it.reportCount }
+            .take(3)
+            .map { it.noradId }
+        if (active.isEmpty()) {
+            postMessage("当前没有可关注的活跃卫星")
+            return
+        }
+        val current = settingsStore.settings.value.favorites
+        settingsStore.setFavorites(current + active)
+        postMessage("已关注 ${active.size} 颗活跃卫星")
+        rescheduleAlarms()
+    }
+
+    fun updateLocation(label: String, lat: Double, lon: Double, altM: Double, source: String) {
+        settingsStore.setLocation(label, lat, lon, altM, source)
+        postMessage("位置已更新，正在重算过境")
+    }
+
+    fun updateCallsign(value: String) {
+        settingsStore.setCallsign(value)
+    }
+
+    fun setLeadMinutes(minutes: Int) {
+        settingsStore.setLeadMinutes(minutes)
+        rescheduleAlarms()
+    }
+
+    fun setMinElevation(degrees: Int) {
+        settingsStore.setMinElevation(degrees)
+    }
+
+    fun setNotifyEnabled(enabled: Boolean) {
+        settingsStore.setNotifyEnabled(enabled)
+        rescheduleAlarms()
+        postMessage(if (enabled) "过境提醒已开启" else "过境提醒已关闭")
+    }
+
+    fun setNotifyAtStart(enabled: Boolean) {
+        settingsStore.setNotifyAtStart(enabled)
+        rescheduleAlarms()
+    }
+
+    fun setNotifyScope(scope: NotifyScope) {
+        settingsStore.setNotifyScope(scope)
+        rescheduleAlarms()
+    }
+
+    private fun rescheduleAlarms() {
+        viewModelScope.launch(Dispatchers.IO) {
+            graph.alarmScheduler.reschedule(_passes.value, settingsStore.settings.value)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // AI
+    // -----------------------------------------------------------------------
+
+    fun setAiConfig(baseUrl: String, model: String, apiKey: String) {
+        settingsStore.setAiConfig(baseUrl, model, apiKey)
+        _ai.update { it.copy(error = null) }
+        postMessage("AI 配置已保存")
+    }
+
+    fun clearAiBriefing() {
+        settingsStore.clearAiBriefing()
+        _ai.update { it.copy(error = null) }
+        postMessage("已清除 AI 简报")
+    }
+
+    fun dismissAiError() {
+        _ai.update { it.copy(error = null) }
+    }
+
+    fun askAi() {
+        if (_ai.value.loading) return
+        val settings = settingsStore.settings.value
+        if (settings.aiApiKey.isBlank()) {
+            _ai.update { it.copy(error = "先在「我的 → AI 服务」配置 API Key") }
+            return
+        }
+        if (!_status.value.passesReady) {
+            _ai.update { it.copy(error = "过境数据还在计算，请稍后再试") }
+            return
+        }
+        viewModelScope.launch {
+            _ai.update { it.copy(loading = true, error = null) }
+            // Refresh the public sources first so the model reasons over live data.
+            runCatching { repository.refreshIfStale(force = true) }
+            val result = runCatching {
+                graph.aiClient.analyze(
+                    settings = settings,
+                    snapshot = repository.snapshot.value,
+                    passes = _passes.value,
+                    nowMs = System.currentTimeMillis(),
+                )
+            }
+            result.onSuccess { text ->
+                settingsStore.setAiBriefing(text, System.currentTimeMillis())
+            }.onFailure { error ->
+                _ai.update { it.copy(error = error.message ?: "AI 研判失败") }
+            }
+            _ai.update { it.copy(loading = false) }
+        }
+    }
+}

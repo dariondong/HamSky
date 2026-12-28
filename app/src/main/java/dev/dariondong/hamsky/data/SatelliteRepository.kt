@@ -1,0 +1,409 @@
+package dev.dariondong.hamsky.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.parodison.orbit.core.satellite.model.OrbitMeanElementsMessage
+import dev.dariondong.hamsky.util.parseIsoToMs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+
+/**
+ * Fetches and merges the three public data sources:
+ *
+ *  - CelesTrak GP (OMM JSON) for orbital elements
+ *  - AMSAT Satellite Status API for crowd-sourced reports/summary
+ *  - SatNOGS DB for active transmitters
+ *
+ * Every source is cached in app-private files. A bundled snapshot makes the
+ * first launch useful even if the network is unavailable.
+ */
+class SatelliteRepository(context: Context) {
+    private val appContext = context.applicationContext
+    private val assets = appContext.assets
+    private val cacheDir = File(appContext.filesDir, "hamsky-cache").apply { mkdirs() }
+    private val dataPrefs: SharedPreferences =
+        appContext.getSharedPreferences("hamsky_data", Context.MODE_PRIVATE)
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    private val mutex = Mutex()
+    private var initialized = false
+
+    private val _snapshot = MutableStateFlow(DataSnapshot())
+    val snapshot: StateFlow<DataSnapshot> = _snapshot.asStateFlow()
+
+    suspend fun initialize() {
+        if (initialized) return
+        mutex.withLock {
+            if (initialized) return@withLock
+            _snapshot.value = buildSnapshot()
+            initialized = true
+        }
+    }
+
+    /**
+     * Fetch what is stale. Network failures keep the last good cache. Manual
+     * refreshes bypass normal TTLs but still respect AMSAT's 5-minute polling
+     * guideline and the other sources' minimum intervals.
+     */
+    suspend fun refreshIfStale(force: Boolean = false): RefreshResult {
+        initialize()
+        return mutex.withLock {
+            val now = System.currentTimeMillis()
+            val lastGp = dataPrefs.getLong(KEY_LAST_GP, 0L)
+            val lastAmsat = dataPrefs.getLong(KEY_LAST_AMSAT, 0L)
+            val lastTx = dataPrefs.getLong(KEY_LAST_TX, 0L)
+
+            val gpDue = if (force) now - lastGp >= GP_MIN_INTERVAL_MS else now - lastGp >= GP_TTL_MS
+            val amsatDue = if (force) now - lastAmsat >= AMSAT_MIN_INTERVAL_MS else now - lastAmsat >= AMSAT_TTL_MS
+            val txDue = if (force) now - lastTx >= TX_MIN_INTERVAL_MS else now - lastTx >= TX_TTL_MS
+
+            if (!gpDue && !amsatDue && !txDue) {
+                return@withLock RefreshResult(throttled = force)
+            }
+
+            val requests = buildList {
+                if (gpDue) add(FetchTarget("gp.json", CELESTRAK_URL, "轨道"))
+                if (amsatDue) {
+                    add(FetchTarget("catalog.json", AMSAT_CATALOG_URL, "活动"))
+                    add(FetchTarget("reports.json", AMSAT_REPORTS_URL, "活动"))
+                    add(FetchTarget("summary.json", AMSAT_SUMMARY_URL, "活动"))
+                }
+                if (txDue) add(FetchTarget("transmitters.json", SATNOGS_TX_URL, "发射机"))
+            }
+
+            val outcomes = coroutineScope {
+                requests.map { target ->
+                    async(Dispatchers.IO) { fetchOne(target) }
+                }.awaitAll()
+            }
+
+            val errors = mutableListOf<String>()
+            val updatedSources = linkedSetOf<String>()
+            var gpOk = false
+            var reportsOk = false
+            var amsatAnyOk = false
+            var txOk = false
+
+            for (outcome in outcomes) {
+                val body = outcome.body
+                if (body != null) {
+                    try {
+                        writeCache(outcome.name, body)
+                        when (outcome.name) {
+                            "gp.json" -> { gpOk = true; updatedSources += "轨道" }
+                            "reports.json" -> { reportsOk = true; amsatAnyOk = true; updatedSources += "活动" }
+                            "catalog.json", "summary.json" -> { amsatAnyOk = true; if ("活动" !in updatedSources) updatedSources += "活动" }
+                            "transmitters.json" -> { txOk = true; updatedSources += "发射机" }
+                        }
+                    } catch (t: Throwable) {
+                        errors += "${outcome.label}缓存写入失败"
+                    }
+                } else {
+                    errors += "${outcome.label}：${outcome.error ?: "网络错误"}"
+                }
+            }
+
+            val editor = dataPrefs.edit()
+            if (gpOk) editor.putLong(KEY_LAST_GP, now)
+            if (amsatAnyOk) editor.putLong(KEY_LAST_AMSAT, now)
+            if (reportsOk) editor.putLong(KEY_LAST_REPORTS, now)
+            if (txOk) editor.putLong(KEY_LAST_TX, now)
+            editor.apply()
+            _snapshot.value = buildSnapshot()
+            RefreshResult(
+                updatedSources = updatedSources.toList(),
+                errors = errors.distinct(),
+                throttled = false,
+            )
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Network
+    // -----------------------------------------------------------------------
+
+    private data class FetchTarget(val name: String, val url: String, val label: String)
+    private data class FetchOutcome(
+        val name: String,
+        val label: String,
+        val body: String?,
+        val error: String? = null,
+    )
+
+    private suspend fun fetchOne(target: FetchTarget): FetchOutcome {
+        return try {
+            val request = Request.Builder()
+                .url(target.url)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    FetchOutcome(target.name, target.label, null, "HTTP ${response.code}")
+                } else {
+                    val body = response.body?.string().orEmpty()
+                    if (body.isBlank()) {
+                        FetchOutcome(target.name, target.label, null, "响应为空")
+                    } else {
+                        FetchOutcome(target.name, target.label, body)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            FetchOutcome(target.name, target.label, null, shortError(t))
+        }
+    }
+
+    private fun shortError(t: Throwable): String = when (t) {
+        is SocketTimeoutException -> "请求超时"
+        is UnknownHostException -> "无法连接网络"
+        is SSLException -> "TLS 连接失败"
+        else -> t.message?.take(48)?.ifBlank { "网络错误" } ?: "网络错误"
+    }
+
+    // -----------------------------------------------------------------------
+    // Cache + aggregation
+    // -----------------------------------------------------------------------
+
+    private fun readSource(name: String): String {
+        val cached = File(cacheDir, name)
+        if (cached.isFile) {
+            runCatching { cached.readText() }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { return it }
+        }
+        return runCatching {
+            assets.open("seed/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrElse { "" }
+    }
+
+    private fun writeCache(name: String, content: String) {
+        cacheDir.mkdirs()
+        val file = File(cacheDir, name)
+        val temp = File(cacheDir, "$name.tmp")
+        temp.writeText(content, Charsets.UTF_8)
+        if (!temp.renameTo(file)) {
+            file.writeText(content, Charsets.UTF_8)
+            temp.delete()
+        }
+    }
+
+    private inline fun <reified T> decode(raw: String, fallback: T): T =
+        if (raw.isBlank()) fallback else runCatching { json.decodeFromString<T>(raw) }.getOrElse { fallback }
+
+    private fun buildSnapshot(): DataSnapshot {
+        val now = System.currentTimeMillis()
+        val gp = decode<List<OrbitMeanElementsMessage>>(readSource("gp.json"), emptyList())
+        val catalog = decode<AmsatCatalogResponse>(readSource("catalog.json"), AmsatCatalogResponse()).data
+        val reportsPayload = decode<AmsatReportsResponse>(readSource("reports.json"), AmsatReportsResponse())
+        val summaryPayload = decode<AmsatSummaryResponse>(readSource("summary.json"), AmsatSummaryResponse())
+        val transmitters = decode<List<SatnogsTransmitterItem>>(readSource("transmitters.json"), emptyList())
+
+        val catalogByNorad = catalog.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
+        val reportsByNorad = reportsPayload.data.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
+        val summaryByNorad = summaryPayload.data.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
+        val txByNorad: Map<Int, List<SatnogsTransmitterItem>> = transmitters
+            .filter { it.alive && (it.status == null || it.status == "active") }
+            .filter { it.noradCatId != null }
+            .groupBy { it.noradCatId!!.toInt() }
+
+        val reportInfos = reportsPayload.data.mapNotNull { item ->
+            val time = parseIsoToMs(item.observationTime) ?: parseIsoToMs(item.reportedTime) ?: return@mapNotNull null
+            ReportInfo(
+                id = item.id,
+                noradId = item.noradCatId,
+                satelliteName = item.satelliteDisplayName.ifBlank { item.apiName },
+                status = item.report.ifBlank { "Unknown" },
+                callsign = item.callsign,
+                grid = item.gridSquare.orEmpty(),
+                timeMs = time,
+            )
+        }.sortedByDescending { it.timeMs }
+
+        val summaries = summaryPayload.data.map { item ->
+            SummaryInfo(
+                noradId = item.noradCatId,
+                satelliteName = item.satelliteDisplayName.ifBlank { item.apiName },
+                status = item.report,
+                reportCount = item.reportCount,
+                latestReportMs = parseIsoToMs(item.latestObservationTime) ?: parseIsoToMs(item.latestReportedTime),
+            )
+        }
+
+        val satellites = gp.map { omm ->
+            val norad = omm.noradCatId.toInt()
+            val catalogRows = catalogByNorad[norad].orEmpty()
+            val satReports = reportsByNorad[norad].orEmpty()
+                .mapNotNull { report ->
+                    val time = parseIsoToMs(report.observationTime)
+                        ?: parseIsoToMs(report.reportedTime)
+                        ?: return@mapNotNull null
+                    report to time
+                }
+                .sortedByDescending { it.second }
+            val latestReportWithTime = satReports.firstOrNull()
+            val latestReport = latestReportWithTime?.first
+            val latestTime = latestReportWithTime?.second
+                ?: catalogRows.mapNotNull { parseIsoToMs(it.latestObservationTime) ?: parseIsoToMs(it.latestReportedTime) }
+                    .maxOrNull()
+            val recentReports = satReports.filter { now - it.second <= ACTIVITY_WINDOW_MS }
+            val recentSummary = summaryByNorad[norad].orEmpty()
+            val hasCrew = recentReports.any { it.first.report == "Crew Active" } ||
+                recentSummary.any { it.report == "Crew Active" && it.reportCount > 0 }
+            val hasHeard = recentReports.any { it.first.report == "Heard" } ||
+                recentSummary.any { it.report == "Heard" && it.reportCount > 0 }
+            val hasTelemetry = recentReports.any { it.first.report == "Telemetry Only" } ||
+                recentSummary.any { it.report == "Telemetry Only" && it.reportCount > 0 }
+            val hasNotHeard = recentReports.any { it.first.report == "Not Heard" } ||
+                recentSummary.any { it.report == "Not Heard" && it.reportCount > 0 }
+            val activity = when {
+                hasCrew -> ActivityLevel.CREW
+                hasHeard -> ActivityLevel.HEARD
+                hasTelemetry -> ActivityLevel.TELEMETRY
+                hasNotHeard -> ActivityLevel.QUIET
+                else -> ActivityLevel.UNKNOWN
+            }
+
+            val names = catalogRows
+                .sortedByDescending { it.reportCount }
+                .map { it.displayName }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val title = names
+                .groupingBy { it.substringBefore(" [").trim() }
+                .eachCount()
+                .maxByOrNull { it.value }
+                ?.key
+                ?.ifBlank { null }
+                ?: omm.objectName
+
+            val tx = txByNorad[norad].orEmpty()
+                .map { item ->
+                    TransmitterInfo(
+                        mode = item.mode?.ifBlank { "?" } ?: "?",
+                        downlinkHz = item.downlinkLow,
+                        uplinkHz = item.uplinkLow,
+                        description = item.description.ifBlank { "—" },
+                        alive = item.alive,
+                    )
+                }
+                .sortedWith(
+                    compareBy<TransmitterInfo> { bandPriority(it.downlinkHz) }
+                        .thenBy { modePriority(it.mode) }
+                        .thenBy { it.downlinkHz ?: Long.MAX_VALUE },
+                )
+
+            SatInfo(
+                noradId = norad,
+                name = title,
+                fullName = omm.objectName,
+                objectId = omm.objectId,
+                omm = omm,
+                epochMs = omm.epoch.toEpochMilliseconds(),
+                amsatNames = names,
+                website = catalogRows.firstNotNullOfOrNull { it.website?.takeIf(String::isNotBlank) },
+                reportCount = catalogRows.sumOf { it.reportCount },
+                latestReportMs = latestTime,
+                latestStatus = latestReport?.report,
+                latestCallsign = latestReport?.callsign?.takeIf { it.isNotBlank() },
+                latestGrid = latestReport?.gridSquare?.takeIf { it.isNotBlank() },
+                transmitters = tx,
+                activity = activity,
+            )
+        }.sortedWith(
+            compareBy<SatInfo> { activityPriority(it.activity) }
+                .thenByDescending { it.reportCount }
+                .thenBy { it.name },
+        )
+
+        return DataSnapshot(
+            satellites = satellites,
+            reports = reportInfos,
+            summaries = summaries,
+            orbitalEpochMs = gp.maxOfOrNull { it.epoch.toEpochMilliseconds() } ?: 0L,
+            gpFetchedAtMs = dataPrefs.getLong(KEY_LAST_GP, 0L),
+            activityFetchedAtMs = dataPrefs.getLong(KEY_LAST_REPORTS, 0L),
+            txFetchedAtMs = dataPrefs.getLong(KEY_LAST_TX, 0L),
+        )
+    }
+
+    private fun activityPriority(level: ActivityLevel): Int = when (level) {
+        ActivityLevel.CREW -> 0
+        ActivityLevel.HEARD -> 1
+        ActivityLevel.TELEMETRY -> 2
+        ActivityLevel.QUIET -> 3
+        ActivityLevel.UNKNOWN -> 4
+    }
+
+    private fun bandPriority(hz: Long?): Int = when (hz) {
+        null -> 99
+        in 430_000_000..440_000_000 -> 0
+        in 144_000_000..148_000_000 -> 1
+        in 1_240_000_000..1_300_000_000 -> 2
+        in 2_400_000_000..2_450_000_000 -> 3
+        in 5_650_000_000..5_925_000_000 -> 4
+        in 50_000_000..54_000_000 -> 5
+        in 28_000_000..29_700_000 -> 6
+        else -> 7
+    }
+
+    private fun modePriority(mode: String): Int = when (mode.uppercase()) {
+        "FM", "FMN" -> 0
+        "DSTAR" -> 1
+        "USB", "LSB", "SSB" -> 2
+        "CW" -> 3
+        "AFSK", "BPSK", "GMSK", "FSK" -> 4
+        else -> 5
+    }
+
+    companion object {
+        private const val USER_AGENT = "HamSky/0.1 (+https://github.com/dariondong/HamSky)"
+
+        private const val CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json"
+        private const val AMSAT_CATALOG_URL = "https://www.amsat.org/status/api/v1/catalog.php?include_stats=true"
+        private const val AMSAT_REPORTS_URL = "https://www.amsat.org/status/api/v1/reports.php?hours=24&limit=100"
+        private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"
+        private const val SATNOGS_TX_URL = "https://db.satnogs.org/api/transmitters/?alive=true"
+
+        private const val GP_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val GP_MIN_INTERVAL_MS = 15 * 60 * 1000L
+        private const val AMSAT_TTL_MS = 10 * 60 * 1000L
+        private const val AMSAT_MIN_INTERVAL_MS = 5 * 60 * 1000L
+        private const val TX_TTL_MS = 7 * 24 * 60 * 60 * 1000L
+        private const val TX_MIN_INTERVAL_MS = 60 * 60 * 1000L
+        private const val ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000L
+
+        private const val KEY_LAST_GP = "last_gp_fetch"
+        private const val KEY_LAST_AMSAT = "last_amsat_fetch"
+        private const val KEY_LAST_REPORTS = "last_reports_fetch"
+        private const val KEY_LAST_TX = "last_tx_fetch"
+    }
+}
