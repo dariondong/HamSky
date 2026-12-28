@@ -2,7 +2,7 @@ package dev.dariondong.hamsky.orbit
 
 import com.parodison.orbit.core.satellite.ObserverCoordinates
 import com.parodison.orbit.core.satellite.Satellite
-import com.parodison.orbit.core.satellite.toSatellite
+import com.parodison.orbit.core.satellite.model.toSatellite
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.util.formatFrequency

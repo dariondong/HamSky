@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parodison.orbit.core.satellite.ObserverCoordinates
-import com.parodison.orbit.core.satellite.toSatellite
+import com.parodison.orbit.core.satellite.model.toSatellite
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.ReportInfo
 import dev.dariondong.hamsky.data.SatInfo

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -321,8 +322,14 @@ private fun ReportCard(
         val index = report.callsign.hashCode().absoluteValue % palettes.size
         palettes[index]
     }
+    val noradId = report.noradId
+    val onCardClick: (() -> Unit)? = if (onClick != null && noradId != null) {
+        { onClick(noradId) }
+    } else {
+        null
+    }
     SoftCard(
-        onClick = onClick?.let { { it(report.noradId!!) } },
+        onClick = onCardClick,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

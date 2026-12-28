@@ -3,12 +3,11 @@ package dev.dariondong.hamsky.ai
 import dev.dariondong.hamsky.data.DataSnapshot
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.UserSettings
-import dev.dariondong.hamsky.data.activityShortLabel
+import dev.dariondong.hamsky.util.activityShortLabel
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.elevationText
-import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.fullDateTimeText
 import dev.dariondong.hamsky.util.relativeText
 import dev.dariondong.hamsky.util.reportStatusLabel

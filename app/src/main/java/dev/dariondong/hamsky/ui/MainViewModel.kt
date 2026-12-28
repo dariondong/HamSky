@@ -75,7 +75,7 @@ private data class NavState(
     val aiDialogRequested: Boolean = false,
 )
 
-private class AiUiState(
+private data class AiUiState(
     val loading: Boolean = false,
     val error: String? = null,
 )

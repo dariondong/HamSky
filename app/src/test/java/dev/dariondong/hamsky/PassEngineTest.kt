@@ -1,7 +1,7 @@
 package dev.dariondong.hamsky
 
 import com.parodison.orbit.core.satellite.model.OrbitMeanElementsMessage
-import com.parodison.orbit.core.satellite.toSatellite
+import com.parodison.orbit.core.satellite.model.toSatellite
 import dev.dariondong.hamsky.data.ActivityLevel
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.orbit.PassEngine

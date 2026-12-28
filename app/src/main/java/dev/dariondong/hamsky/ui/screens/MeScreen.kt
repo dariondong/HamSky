@@ -842,7 +842,7 @@ private fun LocationDialog(
     var locating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val locate = {
+    val locate: () -> Unit = {
         if (!locating) {
             locating = true
             error = null
