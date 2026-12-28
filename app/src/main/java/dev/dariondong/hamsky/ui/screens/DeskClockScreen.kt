@@ -221,11 +221,11 @@ fun DeskClockScreen(onClose: () -> Unit) {
 
     val current = remember(passes, now, settings.mutedPassKeys) {
         passes
-            .filter { it.key !in settings.mutedPassKeys && now in it.aosMs..it.losMs }
+            .filter { !it.isMuted(settings.mutedPassKeys) && now in it.aosMs..it.losMs }
             .maxByOrNull { it.maxElevation }
     }
     val next = remember(passes, now, settings.mutedPassKeys) {
-        passes.filter { it.key !in settings.mutedPassKeys && it.aosMs > now }
+        passes.filter { !it.isMuted(settings.mutedPassKeys) && it.aosMs > now }
             .minByOrNull { it.aosMs }
     }
     val currentSatellite = remember(current?.noradId, snapshot.satellites) {

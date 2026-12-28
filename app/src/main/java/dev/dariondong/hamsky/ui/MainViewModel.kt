@@ -396,8 +396,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun togglePassMuted(pass: PassWindow) {
         val settings = settingsStore.settings.value
-        val muted = pass.key in settings.mutedPassKeys
-        val newMuted = if (muted) settings.mutedPassKeys - pass.key else settings.mutedPassKeys + pass.key
+        val muted = pass.isMuted(settings.mutedPassKeys)
+        val newMuted = if (muted) {
+            settings.mutedPassKeys.filterNot { pass.isMuted(setOf(it)) }.toSet()
+        } else {
+            settings.mutedPassKeys + pass.key
+        }
         settingsStore.setPassMuted(pass.key, !muted)
         // Cancel/reschedule immediately: muted passes must not fire alerts that
         // were already queued for their AOS/lead time.

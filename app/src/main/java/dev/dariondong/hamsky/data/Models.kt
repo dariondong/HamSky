@@ -217,6 +217,21 @@ data class PassWindow(
 ) {
     val durationMs: Long get() = (losMs - aosMs).coerceAtLeast(0L)
     val key: String get() = "$noradId:$aosMs"
+
+    /** A pass can be recomputed with a slightly different AOS; mute by NORAD + near start. */
+    fun isMuted(mutedKeys: Set<String>): Boolean {
+        if (key in mutedKeys) return true
+        for (raw in mutedKeys) {
+            val separator = raw.lastIndexOf(':')
+            if (separator <= 0) continue
+            val norad = raw.substring(0, separator).toIntOrNull() ?: continue
+            val start = raw.substring(separator + 1).toLongOrNull() ?: continue
+            if (norad != noradId) continue
+            val distance = if (start > aosMs) start - aosMs else aosMs - start
+            if (distance <= 300_000L) return true
+        }
+        return false
+    }
 }
 
 enum class NotifyScope {
