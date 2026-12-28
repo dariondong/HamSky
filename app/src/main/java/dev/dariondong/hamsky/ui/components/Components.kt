@@ -74,7 +74,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,7 +82,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.dariondong.hamsky.R
 import dev.dariondong.hamsky.data.ActivityLevel
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.SatInfo
@@ -116,20 +114,6 @@ fun rememberNow(intervalMs: Long = 1_000L): State<Long> =
             delay(intervalMs)
         }
     }
-
-private val QqAvatarPalette = listOf(
-    QqBlue,
-    QqGreen,
-    QqAmber,
-    QqViolet,
-    Color(0xFFFF5C8A),
-    Color(0xFF00B8D9),
-)
-
-internal fun avatarColor(seed: Int): Color =
-    QqAvatarPalette[(seed and 0x7FFFFFFF) % QqAvatarPalette.size]
-
-internal fun avatarColor(seed: String): Color = avatarColor(seed.hashCode())
 
 @Composable
 fun QqTag(
@@ -308,35 +292,6 @@ fun SectionHeader(
 }
 
 @Composable
-fun SatelliteBadge(
-    noradId: Int,
-    name: String,
-    size: Dp = 46.dp,
-    modifier: Modifier = Modifier,
-) {
-    val initials = remember(name) {
-        name.filter { it.isLetterOrDigit() }.take(2).uppercase().ifBlank { "SAT" }
-    }
-    val fontSize = with(LocalDensity.current) { (size.value * 0.31f).sp }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(avatarColor(noradId)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = initials,
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = fontSize,
-            ),
-        )
-    }
-}
-
-@Composable
 fun ProfileAvatar(
     avatarPath: String,
     callsign: String,
@@ -354,7 +309,6 @@ fun ProfileAvatar(
         }
     }
     val initial = callsign.take(2).uppercase().ifBlank { "AM" }
-    val fallbackColor = remember(callsign) { avatarColor(callsign) }
     val fontSize = with(LocalDensity.current) { (size.value * 0.34f).sp }
     val clickModifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
     Box(
@@ -376,7 +330,7 @@ fun ProfileAvatar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(fallbackColor),
+                        .background(QqBlue),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -440,21 +394,6 @@ fun EmptyState(
             .padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(68.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_satellite),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Spacer(Modifier.height(14.dp))
         Text(title, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(
@@ -710,10 +649,7 @@ fun SatelliteRow(
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            SatelliteBadge(sat.noradId, sat.name, size = 44.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        Column {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -770,7 +706,6 @@ fun SatelliteRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
         }
     }
 }

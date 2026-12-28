@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,8 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
-import dev.dariondong.hamsky.R
 import dev.dariondong.hamsky.data.ActivityLevel
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.SatInfo
@@ -140,13 +137,6 @@ fun HomeScreen(
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = QqBlue,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(3.dp))
                 Text(
                     text = "${settings.locationLabel} · ${latLonToMaidenhead(settings.observerLat, settings.observerLon)}",
                     style = MaterialTheme.typography.labelSmall,
@@ -398,21 +388,6 @@ private fun HeroCard(
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(QqBlue),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_satellite),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(25.dp),
-                )
-            }
-            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = status,

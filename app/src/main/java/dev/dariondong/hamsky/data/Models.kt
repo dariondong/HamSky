@@ -205,7 +205,7 @@ data class UserSettings(
     val notifyScope: NotifyScope = NotifyScope.FOLLOWED,
     val avatarPath: String = "",
     val aiBaseUrl: String = "https://api.deepseek.com",
-    val aiModel: String = "deepseek-chat",
+    val aiModel: String = "deepseek-flash",
     val aiApiKey: String = "",
     val aiBriefing: String = "",
     val aiBriefingAtMs: Long = 0L,

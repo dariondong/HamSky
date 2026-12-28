@@ -302,7 +302,7 @@ fun MeScreen(
                 if (settings.aiBriefing.isNotBlank()) {
                     CardDivider()
                     SettingRow(
-                        title = "AI 简报",
+                        title = "AI 摘要",
                         subtitle = "${settings.aiBriefingAtMs.dateTimeText()} 生成",
                         value = "清除",
                         valueColor = QqRed,
@@ -781,7 +781,7 @@ private fun AiDialog(
             value = model,
             onValueChange = { model = it },
             label = { Text("模型") },
-            placeholder = { Text("deepseek-chat") },
+            placeholder = { Text("deepseek-flash") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

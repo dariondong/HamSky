@@ -46,13 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.dariondong.hamsky.R
 import dev.dariondong.hamsky.notify.RealtimeNotifications
 import dev.dariondong.hamsky.ui.components.QqBottomBar
 import dev.dariondong.hamsky.ui.screens.CatalogScreen
@@ -280,6 +278,7 @@ private fun MainTabs(
                     onAskAi = viewModel::askAi,
                     onOpenAiSettings = viewModel::openAiSettings,
                     onOpenSatellite = viewModel::openSatellite,
+                    onToggleFavorite = viewModel::toggleFavorite,
                     onRefreshReports = viewModel::refresh,
                     onRefreshNews = viewModel::refreshNews,
                     onTranslateNews = viewModel::translateNewsItem,
@@ -320,21 +319,6 @@ private fun LoadingScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(QqBlue),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_satellite),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(52.dp),
-                )
-            }
-            Spacer(Modifier.height(18.dp))
             Text(
                 text = "HamSky",
                 style = MaterialTheme.typography.headlineMedium,

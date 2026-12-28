@@ -57,7 +57,6 @@ import dev.dariondong.hamsky.ui.components.PolarPlot
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
 import dev.dariondong.hamsky.ui.components.QqStarButton
-import dev.dariondong.hamsky.ui.components.SatelliteBadge
 import dev.dariondong.hamsky.ui.components.SatelliteMapView
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
@@ -231,8 +230,6 @@ private fun DetailHero(sat: SatInfo) {
     val uriHandler = LocalUriHandler.current
     SoftCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SatelliteBadge(sat.noradId, sat.name, size = 60.dp)
-            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = sat.name,

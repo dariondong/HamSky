@@ -22,7 +22,26 @@ class SettingsStore(context: Context) {
     }
 
     init {
+        migrateLegacyAiModel()
+        _settings.value = read()
         prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    /**
+     * DeepSeek's server-side web search requires deepseek-flash. If the old
+     * default was saved, switch it once, but never override a later choice.
+     */
+    private fun migrateLegacyAiModel() {
+        if (prefs.getBoolean(KEY_AI_MODEL_MIGRATED, false)) return
+        val editor = prefs.edit().putBoolean(KEY_AI_MODEL_MIGRATED, true)
+        val base = prefs.getString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL).orEmpty()
+        val model = prefs.getString(KEY_AI_MODEL, null)
+        if (model == "deepseek-chat" && base.contains("deepseek", ignoreCase = true)) {
+            editor.putString(KEY_AI_MODEL, DEFAULT_AI_MODEL)
+                .putString(KEY_AI_BRIEFING, "")
+                .putLong(KEY_AI_BRIEFING_AT, 0L)
+        }
+        editor.apply()
     }
 
     private fun read(): UserSettings = UserSettings(
@@ -134,7 +153,7 @@ class SettingsStore(context: Context) {
         const val DEFAULT_ALT = 30.0
         const val DEFAULT_LOCATION_LABEL = "广东高州"
         const val DEFAULT_AI_BASE_URL = "https://api.deepseek.com"
-        const val DEFAULT_AI_MODEL = "deepseek-chat"
+        const val DEFAULT_AI_MODEL = "deepseek-flash"
 
         private const val KEY_CALLSIGN = "callsign"
         private const val KEY_LAT = "observer_lat"
@@ -155,5 +174,6 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_API_KEY = "ai_api_key"
         private const val KEY_AI_BRIEFING = "ai_briefing"
         private const val KEY_AI_BRIEFING_AT = "ai_briefing_at"
+        private const val KEY_AI_MODEL_MIGRATED = "ai_model_migrated_v4"
     }
 }

@@ -1,6 +1,7 @@
 package dev.dariondong.hamsky.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +10,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,10 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.dariondong.hamsky.ai.LocalBriefing
-import dev.dariondong.hamsky.data.DataSnapshot
+import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.ReportInfo
 import dev.dariondong.hamsky.data.RssItem
+import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.ui.NewsState
 import dev.dariondong.hamsky.ui.UiState
 import dev.dariondong.hamsky.ui.components.EmptyState
@@ -66,12 +69,15 @@ import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
-import dev.dariondong.hamsky.ui.components.avatarColor
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
-import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.clockText
+import dev.dariondong.hamsky.util.countdownText
+import dev.dariondong.hamsky.util.dayLabel
+import dev.dariondong.hamsky.util.elevationText
+import dev.dariondong.hamsky.util.formatFrequency
+import dev.dariondong.hamsky.util.remainingText
 import dev.dariondong.hamsky.util.relativeText
 import java.time.LocalTime
 
@@ -95,6 +101,7 @@ fun FeedScreen(
     onAskAi: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
+    onToggleFavorite: (Int) -> Unit,
     onRefreshReports: () -> Unit,
     onRefreshNews: (Boolean) -> Unit,
     onTranslateNews: (RssItem) -> Unit,
@@ -181,6 +188,7 @@ fun FeedScreen(
                     onAskAi = onAskAi,
                     onOpenAiSettings = onOpenAiSettings,
                     onOpenSatellite = onOpenSatellite,
+                    onToggleFavorite = onToggleFavorite,
                 )
                 FeedSection.NEWS -> NewsPage(
                     ui = ui,
@@ -202,26 +210,11 @@ private fun ReportsPage(
     onAskAi: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
+    onToggleFavorite: (Int) -> Unit,
 ) {
     var filter by remember { mutableStateOf(FeedFilter.ALL) }
     val reports = remember(ui.reports, filter) {
         if (filter.status == null) ui.reports else ui.reports.filter { it.status == filter.status }
-    }
-    val localBriefing = remember(ui.satellites, ui.summaries, ui.passes, ui.settings, nowMs) {
-        LocalBriefing.build(
-            snapshot = DataSnapshot(
-                satellites = ui.satellites,
-                reports = ui.reports,
-                summaries = ui.summaries,
-                orbitalEpochMs = ui.orbitalEpochMs,
-                gpFetchedAtMs = ui.gpFetchedAtMs,
-                activityFetchedAtMs = ui.activityFetchedAtMs,
-                txFetchedAtMs = ui.txFetchedAtMs,
-            ),
-            passes = ui.passes,
-            settings = ui.settings,
-            nowMs = nowMs,
-        )
     }
     val satIds = remember(ui.satellites) { ui.satellites.map { it.noradId }.toSet() }
 
@@ -230,12 +223,14 @@ private fun ReportsPage(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "feed-ai") {
-            AiCard(
+        item(key = "feed-tracking") {
+            TrackingPanel(
                 ui = ui,
-                localBriefing = localBriefing,
+                nowMs = nowMs,
                 onAskAi = onAskAi,
                 onOpenAiSettings = onOpenAiSettings,
+                onOpenSatellite = onOpenSatellite,
+                onToggleFavorite = onToggleFavorite,
             )
         }
 
@@ -489,100 +484,230 @@ private fun NewsCard(
     }
 }
 
+private data class TrackPick(
+    val sat: SatInfo,
+    val pass: PassWindow,
+    val current: Boolean,
+)
+
+private fun buildTrackingPicks(
+    satellites: List<SatInfo>,
+    passes: List<PassWindow>,
+    favorites: Set<Int>,
+    aiBriefing: String,
+    nowMs: Long,
+): List<TrackPick> {
+    val currentByNorad = passes
+        .filter { nowMs in it.aosMs..it.losMs }
+        .groupBy { it.noradId }
+        .mapValues { (_, list) -> list.maxByOrNull { it.maxElevation }!! }
+    val nextByNorad = passes
+        .filter { it.aosMs > nowMs }
+        .groupBy { it.noradId }
+        .mapValues { (_, list) -> list.minByOrNull { it.aosMs }!! }
+    val mentioned = if (aiBriefing.isBlank()) emptySet() else {
+        satellites.filter { sat ->
+            sat.name.isMentionedIn(aiBriefing) ||
+                sat.fullName.isMentionedIn(aiBriefing) ||
+                sat.amsatNames.any { it.isMentionedIn(aiBriefing) }
+        }.map { it.noradId }.toSet()
+    }
+    val ranked = satellites.mapNotNull { sat ->
+        val current = currentByNorad[sat.noradId]
+        val next = nextByNorad[sat.noradId]?.takeIf { it.aosMs <= nowMs + 24L * 60L * 60L * 1000L }
+        val pass = current ?: next ?: return@mapNotNull null
+        TrackPick(sat = sat, pass = pass, current = current != null)
+    }.sortedWith(
+        compareByDescending<TrackPick> { it.current }
+            .thenByDescending { it.sat.noradId in mentioned }
+            .thenByDescending { it.sat.recentHeardCount }
+            .thenByDescending { it.sat.noradId in favorites }
+            .thenBy { it.pass.aosMs },
+    )
+    val active = ranked.filter {
+        it.current || it.sat.recentHeardCount > 0 || it.sat.noradId in favorites || it.sat.noradId in mentioned
+    }
+    val source = if (active.size >= 3) active else ranked
+    return source.take(4)
+}
+
+private fun String.isMentionedIn(text: String): Boolean {
+    if (isBlank()) return false
+    return Regex("(?<![A-Za-z0-9])${Regex.escape(this)}(?![A-Za-z0-9])", RegexOption.IGNORE_CASE)
+        .containsMatchIn(text)
+}
+
 @Composable
-private fun AiCard(
+private fun TrackingPanel(
     ui: UiState,
-    localBriefing: String,
+    nowMs: Long,
     onAskAi: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenSatellite: (Int) -> Unit,
+    onToggleFavorite: (Int) -> Unit,
 ) {
     val settings = ui.settings
-    val hasKey = settings.aiApiKey.isNotBlank()
-    val hasBriefing = settings.aiBriefing.isNotBlank()
-    val title = if (hasBriefing) "AI 研判" else "守听简报"
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    val hasAiKey = settings.aiApiKey.isNotBlank()
+    val picks = remember(
+        ui.satellites,
+        ui.passes,
+        settings.favorites,
+        settings.aiBriefing,
+        nowMs,
     ) {
-        Column(
-            modifier = Modifier
-                .animateContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(QqViolet),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("✦", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                }
-                Spacer(Modifier.width(10.dp))
+        buildTrackingPicks(
+            satellites = ui.satellites,
+            passes = ui.passes,
+            favorites = settings.favorites,
+            aiBriefing = settings.aiBriefing,
+            nowMs = nowMs,
+        )
+    }
+    var showSummary by remember { mutableStateOf(false) }
+
+    SoftCard(contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("推荐跟踪", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
+                    text = "按听况、过境与 AI 联网结果排序",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
             if (ui.aiLoading) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = QqBlue,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("正在生成…", style = MaterialTheme.typography.bodySmall)
-                }
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = QqBlue,
+                )
+            } else if (!hasAiKey) {
+                TextButton(onClick = onOpenAiSettings) { Text("配置 AI") }
             } else {
+                TextButton(onClick = onAskAi) {
+                    Text(if (settings.aiBriefing.isBlank()) "AI 联网" else "刷新")
+                }
+                TextButton(onClick = onOpenAiSettings) { Text("配置") }
+            }
+        }
+
+        if (ui.aiError != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = ui.aiError.orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+        if (picks.isEmpty()) {
+            Text(
+                text = if (ui.passesReady) {
+                    "未来 24 小时没有值得优先跟踪的过境。"
+                } else {
+                    "正在计算过境…"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        } else {
+            picks.forEachIndexed { index, pick ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                }
+                TrackingRow(
+                    pick = pick,
+                    nowMs = nowMs,
+                    isFavorite = pick.sat.noradId in settings.favorites,
+                    onClick = { onOpenSatellite(pick.sat.noradId) },
+                    onToggleFavorite = { onToggleFavorite(pick.sat.noradId) },
+                )
+            }
+        }
+
+        if (hasAiKey && settings.aiBriefing.isNotBlank()) {
+            TextButton(
+                onClick = { showSummary = !showSummary },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            ) {
+                Text(if (showSummary) "收起 AI 摘要" else "AI 联网摘要")
+            }
+            AnimatedVisibility(visible = showSummary) {
                 SelectionContainer {
                     MarkdownText(
-                        text = settings.aiBriefing.ifBlank { localBriefing },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        text = settings.aiBriefing,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+        }
+    }
+}
 
-            if (ui.aiError != null) {
+@Composable
+private fun TrackingRow(
+    pick: TrackPick,
+    nowMs: Long,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val sat = pick.sat
+    val pass = pick.pass
+    val passText = if (pick.current) {
+        "正在过境 · 最高 ${elevationText(pass.maxElevation)} · 还剩 ${remainingText(nowMs, pass.losMs)}"
+    } else {
+        "下次过境 ${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockText()} · 最高 ${elevationText(pass.maxElevation)}"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = ui.aiError.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    text = sat.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hasKey) {
-                    Button(
-                        onClick = onAskAi,
-                        enabled = !ui.aiLoading,
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(if (hasBriefing) "重新研判" else "联网研判")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenAiSettings,
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text("配置")
-                    }
-                } else {
-                    Button(
-                        onClick = onOpenAiSettings,
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text("配置 AI")
-                    }
+                if (pick.current) {
+                    QqTag("过境中", QqBlue)
                 }
             }
+            Text(
+                text = passText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val radio = pass.frequencyLabel?.let { freq ->
+                "$freq ${pass.mode.orEmpty()}".trim()
+            } ?: sat.primaryTransmitter?.let { tx ->
+                "${formatFrequency(tx.downlinkHz)} ${tx.mode.orEmpty()}".trim()
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (sat.recentHeardCount > 0) {
+                    QqTag("近期听到 · ${sat.recentHeardCount} 次", QqGreen)
+                }
+                if (!radio.isNullOrBlank()) {
+                    QqTag(radio, QqBlue)
+                }
+            }
+        }
+        TextButton(onClick = onToggleFavorite) {
+            Text(if (isFavorite) "已跟踪" else "跟踪")
         }
     }
 }
@@ -604,20 +729,6 @@ private fun ReportCard(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(avatarColor(report.callsign)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = report.callsign.take(2).uppercase().ifBlank { "AM" },
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
