@@ -239,7 +239,11 @@ fun DetailScreen(
                 item(key = "detail-pass-empty") {
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                         Text(
-                            text = "未来 48 小时没有高于 ${settings.minElevation}° 的过境。可以在「我的」降低最低仰角。",
+                            text = if (!ui.passesReady) {
+                                "正在计算这颗卫星的过境…"
+                            } else {
+                                "未来 48 小时没有高于 ${settings.minElevation}° 的过境。可以在「我的」降低最低仰角。"
+                            },
                             modifier = Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -243,8 +243,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.locationSource != "unset",
                     )
                 }.distinctUntilChanged(),
-            ) { satellites, input -> satellites to input }
-                .collect { (satellites, input) ->
+                _nav.map { it.selectedNorad }.distinctUntilChanged(),
+            ) { satellites, input, selectedNorad -> Triple(satellites, input, selectedNorad) }
+                .collect { (satellites, input, selectedNorad) ->
                     if (satellites.isEmpty()) {
                         _passes.value = emptyList()
                         _status.update { it.copy(passesReady = true) }
@@ -258,7 +259,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val passSatellites = if (!input.hasLocation) {
                         emptyList()
                     } else {
-                        PassEngine.forFavorites(satellites, input.favorites)
+                        // The list/worker still compute only followed satellites.
+                        // The currently opened detail page is allowed to compute
+                        // its own single satellite on demand.
+                        PassEngine.forFavorites(
+                            satellites,
+                            input.favorites + listOfNotNull(selectedNorad),
+                        )
                     }
                     val passes = withContext(Dispatchers.Default) {
                         PassEngine.compute(
@@ -275,7 +282,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _passes.value = passes
                     _status.update { it.copy(passesReady = true) }
                     withContext(Dispatchers.IO) {
-                        graph.alarmScheduler.reschedule(passes, settingsStore.settings.value)
+                        val settings = settingsStore.settings.value
+                        graph.alarmScheduler.reschedule(
+                            passes.filter { it.noradId in settings.favorites },
+                            settings,
+                        )
                     }
                 }
         }
@@ -517,7 +528,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun rescheduleAlarms() {
         viewModelScope.launch(Dispatchers.IO) {
-            graph.alarmScheduler.reschedule(_passes.value, settingsStore.settings.value)
+            val settings = settingsStore.settings.value
+            graph.alarmScheduler.reschedule(
+                _passes.value.filter { it.noradId in settings.favorites },
+                settings,
+            )
         }
     }
 
