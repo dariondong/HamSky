@@ -31,7 +31,7 @@ class PassRefreshWorker(
             val settings = graph.settingsStore.settings.value
             val now = System.currentTimeMillis()
             val passes = PassEngine.compute(
-                satellites = snapshot.satellites,
+                satellites = PassEngine.forFavorites(snapshot.satellites, settings.favorites),
                 observerLat = settings.observerLat,
                 observerLon = settings.observerLon,
                 observerAltKm = settings.observerAltM / 1000.0,

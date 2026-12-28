@@ -77,6 +77,7 @@ import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.azimuthCompass
+import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
@@ -176,7 +177,7 @@ fun DetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "detail-hero") {
-                DetailHero(sat = sat)
+                DetailHero(sat = sat, aiFlagged = sat.noradId in ui.aiFlaggedNorads)
             }
 
             item(key = "detail-report") {
@@ -230,7 +231,7 @@ fun DetailScreen(
                     title = "过境预报",
                     trailing = if (passForCalendar != null) "加入日程" else null,
                     onTrailingClick = passForCalendar?.let { pass ->
-                        { addPassToCalendar(context, sat, pass) }
+                        { addPassToCalendar(context, pass) }
                     },
                 )
             }
@@ -257,6 +258,8 @@ fun DetailScreen(
                         isFavorite = favorite,
                         onClick = { },
                         onToggleFavorite = { onToggleFavorite(sat.noradId) },
+                        onAddToCalendar = { addPassToCalendar(context, pass) },
+                        aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                         showDay = true,
                     )
                 }
@@ -427,33 +430,8 @@ private fun ReportDialog(
     )
 }
 
-private fun addPassToCalendar(context: Context, sat: SatInfo, pass: PassWindow) {
-    val radio = listOfNotNull(pass.frequencyLabel, pass.mode?.takeIf { it.isNotBlank() })
-        .joinToString(" ")
-        .ifBlank { "频率未知" }
-    val begin = pass.aosMs
-    val end = pass.losMs
-    val intent = Intent(Intent.ACTION_INSERT).apply {
-        data = CalendarContract.Events.CONTENT_URI
-        putExtra(CalendarContract.Events.TITLE, "HamSky · ${sat.name} 过境")
-        putExtra(
-            CalendarContract.Events.DESCRIPTION,
-            "HamSky 卫星过境\n卫星：${sat.name}（NORAD ${sat.noradId}）\n" +
-                "最高仰角：${elevationText(pass.maxElevation)}\n频率：$radio",
-        )
-        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
-        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
-        putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
-        putExtra(CalendarContract.Events.EVENT_LOCATION, "最高仰角 ${elevationText(pass.maxElevation)}")
-        putExtra(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_FREE)
-        putExtra(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id)
-    }
-    runCatching { context.startActivity(intent) }
-        .onFailure { Toast.makeText(context, "没有可用的日历应用", Toast.LENGTH_SHORT).show() }
-}
-
 @Composable
-private fun DetailHero(sat: SatInfo) {
+private fun DetailHero(sat: SatInfo, aiFlagged: Boolean = false) {
     val uriHandler = LocalUriHandler.current
     SoftCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -482,6 +460,7 @@ private fun DetailHero(sat: SatInfo) {
         ) {
             QqTag("NORAD ${sat.noradId}")
             if (sat.objectId.isNotBlank()) QqTag(sat.objectId)
+            if (aiFlagged) QqTag("AI", QqViolet)
             if (sat.isSstv) QqTag("SSTV", QqViolet)
             sat.primaryTransmitter?.let { tx ->
                 QqTag("${formatFrequency(tx.downlinkHz)} ${tx.mode}", QqBlue)

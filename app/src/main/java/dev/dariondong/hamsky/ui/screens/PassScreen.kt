@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dariondong.hamsky.data.ActivityLevel
@@ -42,6 +43,7 @@ import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.util.dateText
+import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.latLonToMaidenhead
 import java.time.Instant
@@ -64,6 +66,7 @@ fun PassScreen(
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow(intervalMs = 30_000L)
+    val context = LocalContext.current
     var dateFilter by remember { mutableStateOf(DateFilter.ALL) }
     var onlyActive by remember { mutableStateOf(false) }
     val today = remember(now / 60_000) {
@@ -77,12 +80,19 @@ fun PassScreen(
     }
     val currentPass = remember(favoritePasses, now, onlyActive) {
         favoritePasses
-            .filter { now in it.aosMs..it.losMs }
+            .filter { !it.isHighOrbit && now in it.aosMs..it.losMs }
             .filter { !onlyActive || it.activity == ActivityLevel.HEARD || it.activity == ActivityLevel.CREW }
             .maxByOrNull { it.maxElevation }
     }
     val futurePasses = remember(favoritePasses, now) {
-        favoritePasses.filter { it.aosMs > now }.sortedBy { it.aosMs }
+        favoritePasses.filter { !it.isHighOrbit && it.aosMs > now }.sortedBy { it.aosMs }
+    }
+    val highOrbitPasses = remember(favoritePasses, now) {
+        favoritePasses
+            .filter { it.isHighOrbit }
+            .groupBy { it.noradId }
+            .mapNotNull { (_, passes) -> passes.minByOrNull { it.aosMs } }
+            .sortedBy { it.aosMs }
     }
     val filtered = remember(futurePasses, dateFilter, onlyActive, today) {
         futurePasses.filter { pass ->
@@ -195,11 +205,13 @@ fun PassScreen(
                     isFavorite = true,
                     onClick = { onOpenSatellite(currentPass.noradId) },
                     onToggleFavorite = { onToggleFavorite(currentPass.noradId) },
+                    onAddToCalendar = { addPassToCalendar(context, currentPass!!) },
+                    aiFlagged = currentPass.noradId in ui.aiFlaggedNorads,
                 )
             }
         }
 
-        if (filtered.isEmpty() && !showCurrent) {
+        if (filtered.isEmpty() && !showCurrent && highOrbitPasses.isEmpty()) {
             item(key = "pass-empty") {
                 EmptyState(
                     title = when {
@@ -247,8 +259,34 @@ fun PassScreen(
                         isFavorite = pass.noradId in ui.settings.favorites,
                         onClick = { onOpenSatellite(pass.noradId) },
                         onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                        onAddToCalendar = { addPassToCalendar(context, pass) },
+                        aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     )
                 }
+            }
+        }
+
+        if (highOrbitPasses.isNotEmpty()) {
+            item(key = "pass-high-header") {
+                Row(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("高轨卫星", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(6.dp))
+                    QqTag("已关注", QqBlue)
+                }
+            }
+            items(highOrbitPasses, key = { "pass-high-${it.noradId}-${it.aosMs}" }) { pass ->
+                PassCard(
+                    pass = pass,
+                    nowMs = now,
+                    isFavorite = true,
+                    onClick = { onOpenSatellite(pass.noradId) },
+                    onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    onAddToCalendar = { addPassToCalendar(context, pass) },
+                    aiFlagged = pass.noradId in ui.aiFlaggedNorads,
+                )
             }
         }
     }

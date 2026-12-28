@@ -42,6 +42,7 @@ object NotificationContract {
     const val EXTRA_AOS_MS = "aos_ms"
     const val EXTRA_LOS_MS = "los_ms"
     const val EXTRA_MAX_ELEVATION = "max_elevation"
+    const val EXTRA_HAS_SSTV = "has_sstv"
     const val EXTRA_FREQUENCY_LABEL = "frequency_label"
     const val EXTRA_MODE = "mode"
     const val EXTRA_OPEN_NORAD = "open_norad_id"
@@ -125,6 +126,7 @@ class PassAlarmScheduler(context: Context) {
                             pass.activity == ActivityLevel.CREW
                 }
             }
+            .filterNot { it.isHighOrbit }
             .sortedBy { it.aosMs }
             .take(MAX_PASSES)
             .toList()
@@ -170,7 +172,7 @@ class PassAlarmScheduler(context: Context) {
         // If the app is opened while a followed pass is already underway, start
         // the single live notification immediately instead of waiting for AOS.
         val current = passes
-            .filter { it.noradId in settings.favorites && now in it.aosMs..it.losMs }
+            .filter { it.noradId in settings.favorites && !it.isHighOrbit && now in it.aosMs..it.losMs }
             .maxByOrNull { it.maxElevation }
         if (current != null) PassLiveCenter.startOrUpdate(appContext, current)
     }
@@ -212,6 +214,7 @@ class PassAlarmScheduler(context: Context) {
             putExtra(NotificationContract.EXTRA_MAX_ELEVATION, pass.maxElevation)
             pass.frequencyLabel?.let { putExtra(NotificationContract.EXTRA_FREQUENCY_LABEL, it) }
             pass.mode?.let { putExtra(NotificationContract.EXTRA_MODE, it) }
+            putExtra(NotificationContract.EXTRA_HAS_SSTV, pass.hasSstv)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             appContext,
@@ -275,6 +278,7 @@ class PassAlarmReceiver : BroadcastReceiver() {
                     maxElevation = intent.getDoubleExtra(NotificationContract.EXTRA_MAX_ELEVATION, 0.0),
                     frequencyLabel = intent.getStringExtra(NotificationContract.EXTRA_FREQUENCY_LABEL),
                     mode = intent.getStringExtra(NotificationContract.EXTRA_MODE),
+                    hasSstv = intent.getBooleanExtra(NotificationContract.EXTRA_HAS_SSTV, false),
                 ),
             )
             return
@@ -293,6 +297,7 @@ class PassAlarmReceiver : BroadcastReceiver() {
         val frequency = intent.getStringExtra(NotificationContract.EXTRA_FREQUENCY_LABEL)
         val mode = intent.getStringExtra(NotificationContract.EXTRA_MODE)
         val radio = listOfNotNull(frequency, mode?.takeIf { it.isNotBlank() }).joinToString(" ").ifBlank { "频率未知" }
+        val sstvSuffix = if (intent.getBooleanExtra(NotificationContract.EXTRA_HAS_SSTV, false)) " · SSTV" else ""
 
         val title = if (isStart) "$name 正在过境" else "$name 即将过境"
         val text = buildString {
@@ -310,6 +315,7 @@ class PassAlarmReceiver : BroadcastReceiver() {
                 if (aosMs > 0) append("${aosMs.clockText()} 开始")
             }
             append(" · $radio")
+            append(sstvSuffix)
         }
 
         val contentIntent = Intent(context, MainActivity::class.java).apply {

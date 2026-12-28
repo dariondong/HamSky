@@ -642,6 +642,7 @@ fun SatelliteRow(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    aiFlagged: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     SoftCard(
@@ -678,6 +679,9 @@ fun SatelliteRow(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (aiFlagged) {
+                        QqTag("AI", QqViolet)
+                    }
                     if (sat.recentHeardCount > 0) {
                         QqTag("近期听到 · ${sat.recentHeardCount} 次", QqGreen)
                     } else {
@@ -696,7 +700,7 @@ fun SatelliteRow(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = when {
-                        nextPass == null -> "暂无可用过境"
+                        nextPass == null -> if (isFavorite) "暂无可用过境" else "关注后计算过境"
                         nowMs in nextPass.aosMs..nextPass.losMs -> "正在过境 · 最高 ${elevationText(nextPass.maxElevation)}"
                         else -> "下次过境 ${nextPass.aosMs.dayLabel(nowMs)} ${nextPass.aosMs.clockText()} · 最高 ${elevationText(nextPass.maxElevation)}"
                     },
@@ -720,6 +724,8 @@ fun PassCard(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onAddToCalendar: (() -> Unit)? = null,
+    aiFlagged: Boolean = false,
     showDay: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -758,6 +764,10 @@ fun PassCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (aiFlagged) {
+                        Spacer(Modifier.width(4.dp))
+                        QqTag("AI", QqViolet)
+                    }
                     if (inProgress) {
                         Spacer(Modifier.width(4.dp))
                         QqTag("进行中", QqBlue)
@@ -785,6 +795,17 @@ fun PassCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                        )
+                    }
+                    onAddToCalendar?.let { add ->
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "加入日程",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = QqBlue,
+                            modifier = Modifier
+                                .clickable(onClick = add)
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                     }
                 }

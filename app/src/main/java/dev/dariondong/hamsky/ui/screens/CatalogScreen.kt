@@ -88,7 +88,7 @@ fun CatalogScreen(
             .toList()
     }
     val nextPassByNorad = remember(ui.passes, now) {
-        ui.passes.filter { it.losMs > now }.groupBy { it.noradId }
+        ui.passes.filter { it.losMs > now && !it.isHighOrbit }.groupBy { it.noradId }
             .mapValues { (_, list) -> list.minByOrNull { it.aosMs } }
     }
 
@@ -237,6 +237,7 @@ fun CatalogScreen(
                         isFavorite = sat.noradId in settings.favorites,
                         onClick = { onOpenSatellite(sat.noradId) },
                         onToggleFavorite = { onToggleFavorite(sat.noradId) },
+                        aiFlagged = sat.noradId in ui.aiFlaggedNorads,
                     )
                 }
             }

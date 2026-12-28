@@ -14,6 +14,7 @@ import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.data.SummaryInfo
 import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.orbit.PassEngine
+import dev.dariondong.hamsky.util.mentionedInAi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,6 +44,7 @@ data class UiState(
     val permissionTick: Int = 0,
     val settings: UserSettings = UserSettings(),
     val satellites: List<SatInfo> = emptyList(),
+    val aiFlaggedNorads: Set<Int> = emptySet(),
     val reports: List<ReportInfo> = emptyList(),
     val summaries: List<SummaryInfo> = emptyList(),
     val passes: List<PassWindow> = emptyList(),
@@ -120,7 +123,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _newsUi = MutableStateFlow(NewsUiState())
     private var refreshJob: Job? = null
 
-    private val navAndAi = combine(_nav, _ai) { nav, ai -> nav to ai }
+    private val aiFlaggedNorads: StateFlow<Set<Int>> = combine(
+        settingsStore.settings.map { it.aiBriefing to it.favorites }.distinctUntilChanged(),
+        repository.snapshot.map { it.satellites }.distinctUntilChanged(),
+    ) { (briefing, favorites), satellites ->
+        if (briefing.isBlank()) {
+            emptySet<Int>()
+        } else {
+            satellites.asSequence()
+                .filter {
+                    it.noradId in favorites ||
+                        it.recentHeardCount > 0 ||
+                        it.transmitters.isNotEmpty()
+                }
+                .filter { sat ->
+                    sat.name.mentionedInAi(briefing) ||
+                        sat.fullName.mentionedInAi(briefing) ||
+                        sat.amsatNames.any { it.mentionedInAi(briefing) }
+                }
+                .map { it.noradId }
+                .toSet()
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private val navAndAi = combine(_nav, _ai, aiFlaggedNorads) { nav, ai, flags ->
+        Triple(nav, ai, flags)
+    }
 
     val uiState: StateFlow<UiState> = combine(
         settingsStore.settings,
@@ -129,7 +157,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _status,
         navAndAi,
     ) { settings, snapshot, passes, status, navAi ->
-        val (nav, ai) = navAi
+        val (nav, ai, aiFlags) = navAi
         UiState(
             ready = status.ready,
             passesReady = status.passesReady,
@@ -138,6 +166,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             permissionTick = status.permissionTick,
             settings = settings,
             satellites = snapshot.satellites,
+            aiFlaggedNorads = aiFlags,
             reports = snapshot.reports,
             summaries = snapshot.summaries,
             passes = passes,
@@ -206,17 +235,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     _status.update { it.copy(passesReady = false) }
                     val now = System.currentTimeMillis()
-                    // The global catalog has ~17k objects. Only compute passes for
-                    // followed satellites and radio satellites (plus recent heard
-                    // activity) and only low Earth orbit, so the phone stays fast
-                    // and GEO/HEO objects never masquerade as hours-long passes.
-                    val passSatellites = satellites.filter { sat ->
-                        sat.omm.meanMotion >= 11.25 && (
-                            sat.noradId in input.favorites ||
-                                sat.transmitters.isNotEmpty() ||
-                                sat.recentHeardCount > 0
-                            )
-                    }
+                    // Only followed satellites are propagated for passes.
+                    // The global catalog stays a searchable library and is
+                    // never computed as a whole.
+                    val passSatellites = PassEngine.forFavorites(satellites, input.favorites)
                     val passes = withContext(Dispatchers.Default) {
                         PassEngine.compute(
                             satellites = passSatellites,
@@ -523,6 +545,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 settingsStore.setAiBriefing(text, System.currentTimeMillis())
             }.onFailure { error ->
                 _ai.update { it.copy(error = error.message ?: "AI 研判失败") }
+            }
+            _ai.update { it.copy(loading = false) }
+        }
+    }
+
+    fun askActivities() {
+        if (_ai.value.loading) return
+        val settings = settingsStore.settings.value
+        if (settings.aiApiKey.isBlank()) {
+            _ai.update { it.copy(error = "先在「我的 → AI 服务」配置 API Key") }
+            return
+        }
+        viewModelScope.launch {
+            _ai.update { it.copy(loading = true, error = null) }
+            val result = runCatching {
+                graph.aiClient.researchActivities(
+                    settings = settings,
+                    nowMs = System.currentTimeMillis(),
+                )
+            }
+            result.onSuccess { json ->
+                settingsStore.setAiActivities(json, System.currentTimeMillis())
+            }.onFailure { error ->
+                _ai.update { it.copy(error = error.message ?: "AI 卫星活动抓取失败") }
             }
             _ai.update { it.copy(loading = false) }
         }

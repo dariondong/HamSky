@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.PermissionSnapshot
+import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
@@ -93,16 +95,18 @@ fun HomeScreen(
 ) {
     val now by rememberNow(intervalMs = 30_000L)
     val settings = ui.settings
+    val context = LocalContext.current
 
     val nextPassByNorad = remember(ui.passes, now) {
         ui.passes
-            .filter { it.losMs > now }
+            .filter { it.losMs > now && !it.isHighOrbit }
             .groupBy { it.noradId }
             .mapValues { (_, list) -> list.minByOrNull { it.aosMs } }
     }
     val upcoming = remember(ui.passes, now, settings.favorites) {
         ui.passes.filter {
             it.noradId in settings.favorites &&
+                !it.isHighOrbit &&
                 it.aosMs > now &&
                 it.aosMs <= now + 24 * 60 * 60 * 1000L
         }
@@ -147,8 +151,9 @@ fun HomeScreen(
 
         item(key = "hero") {
             HeroCard(
-                passes = ui.passes.filter { it.noradId in settings.favorites },
+                passes = ui.passes.filter { it.noradId in settings.favorites && !it.isHighOrbit },
                 favorites = settings.favorites,
+                aiFlaggedNorads = ui.aiFlaggedNorads,
                 passesReady = ui.passesReady,
                 minElevation = settings.minElevation,
                 onOpenSatellite = onOpenSatellite,
@@ -208,6 +213,8 @@ fun HomeScreen(
                     isFavorite = pass.noradId in settings.favorites,
                     onClick = { onOpenSatellite(pass.noradId) },
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    onAddToCalendar = { addPassToCalendar(context, pass) },
+                    aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     showDay = true,
                 )
             }
@@ -239,6 +246,7 @@ fun HomeScreen(
                     isFavorite = sat.noradId in settings.favorites,
                     onClick = { onOpenSatellite(sat.noradId) },
                     onToggleFavorite = { onToggleFavorite(sat.noradId) },
+                    aiFlagged = sat.noradId in ui.aiFlaggedNorads,
                 )
             }
             if (filtered.size > 6) {
@@ -326,6 +334,7 @@ private fun HomeHeader(
 private fun HeroCard(
     passes: List<PassWindow>,
     favorites: Set<Int>,
+    aiFlaggedNorads: Set<Int> = emptySet(),
     passesReady: Boolean,
     minElevation: Int,
     onOpenSatellite: (Int) -> Unit,
@@ -377,6 +386,10 @@ private fun HeroCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (pass != null && pass.noradId in aiFlaggedNorads) {
+                QqTag("AI", QqViolet)
+                Spacer(Modifier.width(6.dp))
             }
             if (activeNow) {
                 QqTag("LIVE", QqGreen, filled = true)

@@ -282,6 +282,7 @@ private fun MainTabs(
                     ui = ui,
                     news = news,
                     onAskAi = viewModel::askAi,
+                    onAskActivities = viewModel::askActivities,
                     onOpenAiSettings = viewModel::openAiSettings,
                     onOpenSatellite = viewModel::openSatellite,
                     onToggleFavorite = viewModel::toggleFavorite,

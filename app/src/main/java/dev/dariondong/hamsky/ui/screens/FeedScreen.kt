@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.ReportInfo
 import dev.dariondong.hamsky.data.RssItem
+import dev.dariondong.hamsky.data.SatelliteActivities
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.ui.NewsState
 import dev.dariondong.hamsky.ui.UiState
@@ -80,6 +81,8 @@ import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.remainingText
 import dev.dariondong.hamsky.util.relativeText
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import java.time.LocalTime
 
 private enum class FeedSection(val label: String) {
@@ -101,6 +104,7 @@ fun FeedScreen(
     ui: UiState,
     news: NewsState,
     onAskAi: () -> Unit,
+    onAskActivities: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
@@ -136,7 +140,7 @@ fun FeedScreen(
                 onClick = {
                     when (section) {
                         FeedSection.NEWS -> onRefreshNews(true)
-                        FeedSection.ACTIVITY -> onAskAi()
+                        FeedSection.ACTIVITY -> onAskActivities()
                         else -> onRefreshReports()
                     }
                 },
@@ -198,7 +202,7 @@ fun FeedScreen(
                 FeedSection.REPORTS -> ReportsPage(
                     ui = ui,
                     nowMs = now,
-                    onAskAi = onAskAi,
+                    onAskActivities = onAskActivities,
                     onOpenAiSettings = onOpenAiSettings,
                     onOpenSatellite = onOpenSatellite,
                     onToggleFavorite = onToggleFavorite,
@@ -302,46 +306,34 @@ private data class AiActivityCard(
 
 private fun parseAiActivities(text: String): List<AiActivityCard> {
     if (text.isBlank()) return emptyList()
-    val cards = mutableListOf<AiActivityCard>()
-    text.lines().forEach { raw ->
-        val line = raw.replace("**", "").trim()
-        val full = line.indexOf("活动：")
-        val half = line.indexOf("活动:")
-        val idx = if (full >= 0) full else half
-        if (idx < 0) return@forEach
-        val parts = line.substring(idx + 3).trim().split('｜', '|').map { it.trim() }
-        if (parts.firstOrNull().isNullOrBlank()) return@forEach
-        cards += AiActivityCard(
-            title = parts.getOrElse(0) { "" },
-            detail = parts.getOrElse(1) { "" },
-            whenText = parts.getOrElse(2) { "" },
-            satellites = parts.getOrElse(3) { "" },
-            source = parts.getOrElse(4) { "" },
-        )
-    }
-    if (cards.isNotEmpty()) return cards.take(4)
-    return listOf(
-        AiActivityCard(
-            title = "AI 联网摘要",
-            detail = text.trim(),
-            whenText = "",
-            satellites = "",
-            source = "",
-        ),
-    )
+    val parsed = runCatching {
+        Json { ignoreUnknownKeys = true }.decodeFromString<SatelliteActivities>(text)
+    }.getOrNull() ?: return emptyList()
+    return parsed.activities
+        .map { activity ->
+            AiActivityCard(
+                title = activity.title,
+                detail = activity.summary,
+                whenText = activity.whenText,
+                satellites = activity.satellites.joinToString("、"),
+                source = activity.source,
+            )
+        }
+        .filter { it.title.isNotBlank() || it.detail.isNotBlank() }
+        .take(6)
 }
 
 @Composable
 private fun ActivityPage(
     ui: UiState,
     nowMs: Long,
-    onAskAi: () -> Unit,
+    onAskActivities: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
 ) {
     val settings = ui.settings
     val hasKey = settings.aiApiKey.isNotBlank()
-    val cards = remember(settings.aiBriefing) { parseAiActivities(settings.aiBriefing) }
+    val cards = remember(settings.aiActivitiesJson) { parseAiActivities(settings.aiActivitiesJson) }
     val uriHandler = LocalUriHandler.current
 
     LazyColumn(
@@ -360,7 +352,7 @@ private fun ActivityPage(
                 onTrailingClick = when {
                     ui.aiLoading -> null
                     !hasKey -> onOpenAiSettings
-                    else -> onAskAi
+                    else -> onAskActivities
                 },
             )
         }
@@ -368,11 +360,11 @@ private fun ActivityPage(
             item(key = "activity-error") {
                 ErrorBanner(
                     message = ui.aiError.orEmpty(),
-                    onRetry = if (hasKey) onAskAi else null,
+                    onRetry = if (hasKey) onAskActivities else null,
                 )
             }
         }
-        if (cards.isEmpty() || settings.aiBriefing.isBlank()) {
+        if (cards.isEmpty()) {
             item(key = "activity-empty") {
                 EmptyState(
                     title = "还没有卫星活动",
@@ -382,7 +374,7 @@ private fun ActivityPage(
                         "先在「我的」配置 AI 服务，才能联网生成活动卡片。"
                     },
                     actionLabel = if (hasKey) "AI 联网" else "配置 AI",
-                    onAction = if (hasKey) onAskAi else onOpenAiSettings,
+                    onAction = if (hasKey) onAskActivities else onOpenAiSettings,
                 )
             }
         } else {
@@ -678,8 +670,7 @@ private fun NewsCard(
 
 private data class TrackPick(
     val sat: SatInfo,
-    val pass: PassWindow,
-    val current: Boolean,
+    val nextPass: PassWindow?,
     val aiFlagged: Boolean,
 )
 
@@ -687,56 +678,36 @@ private fun buildTrackingPicks(
     satellites: List<SatInfo>,
     passes: List<PassWindow>,
     favorites: Set<Int>,
-    aiBriefing: String,
+    aiFlaggedNorads: Set<Int>,
     nowMs: Long,
 ): List<TrackPick> {
-    val currentByNorad = passes
-        .filter { nowMs in it.aosMs..it.losMs }
-        .groupBy { it.noradId }
-        .mapValues { (_, list) -> list.maxByOrNull { it.maxElevation }!! }
     val nextByNorad = passes
-        .filter { it.aosMs > nowMs }
+        .filter { !it.isHighOrbit && it.aosMs > nowMs }
         .groupBy { it.noradId }
         .mapValues { (_, list) -> list.minByOrNull { it.aosMs }!! }
-    val mentioned = if (aiBriefing.isBlank()) emptySet() else {
-        satellites.filter { sat ->
-            sat.name.isMentionedIn(aiBriefing) ||
-                sat.fullName.isMentionedIn(aiBriefing) ||
-                sat.amsatNames.any { it.isMentionedIn(aiBriefing) }
-        }.map { it.noradId }.toSet()
-    }
-    val ranked = satellites
-        // GEO/HEO/MEO satellites are visible for hours or days and must not
-        // crowd the low-orbit recommendation panel. Followed high-orbit
-        // satellites remain visible on Home/Pass.
-        .filter { it.omm.meanMotion >= 11.25 }
-        .mapNotNull { sat ->
-            val current = currentByNorad[sat.noradId]
-            val next = nextByNorad[sat.noradId]?.takeIf { it.aosMs <= nowMs + 24L * 60L * 60L * 1000L }
-            val pass = current ?: next ?: return@mapNotNull null
+    val candidates = satellites
+        .filter {
+            it.omm.meanMotion >= 11.25 &&
+                (it.noradId in favorites || it.recentHeardCount > 0 || it.transmitters.isNotEmpty())
+        }
+    val mentioned = aiFlaggedNorads
+    return candidates
+        .filter { it.noradId in favorites || it.recentHeardCount > 0 || it.noradId in mentioned }
+        .map { sat ->
             TrackPick(
                 sat = sat,
-                pass = pass,
-                current = current != null,
+                nextPass = nextByNorad[sat.noradId]
+                    ?.takeIf { it.aosMs <= nowMs + 24L * 60L * 60L * 1000L },
                 aiFlagged = sat.noradId in mentioned,
             )
-        }.sortedWith(
-        compareByDescending<TrackPick> { it.current }
-            .thenByDescending { it.sat.noradId in mentioned }
+        }
+        .sortedWith(
+            compareByDescending<TrackPick> { it.aiFlagged }
             .thenByDescending { it.sat.recentHeardCount }
             .thenByDescending { it.sat.noradId in favorites }
-            .thenBy { it.pass.aosMs },
-    )
-    val active = ranked.filter {
-        it.aiFlagged || it.sat.recentHeardCount > 0 || it.sat.noradId in favorites
-    }
-    return active.take(4)
-}
-
-private fun String.isMentionedIn(text: String): Boolean {
-    if (isBlank()) return false
-    return Regex("(?<![A-Za-z0-9])${Regex.escape(this)}(?![A-Za-z0-9])", RegexOption.IGNORE_CASE)
-        .containsMatchIn(text)
+            .thenBy { it.nextPass?.aosMs ?: Long.MAX_VALUE },
+        )
+        .take(4)
 }
 
 @Composable
@@ -753,15 +724,15 @@ private fun TrackingPanel(
     val picks = remember(
         ui.satellites,
         ui.passes,
+        ui.aiFlaggedNorads,
         settings.favorites,
-        settings.aiBriefing,
         nowMs,
     ) {
         buildTrackingPicks(
             satellites = ui.satellites,
             passes = ui.passes,
             favorites = settings.favorites,
-            aiBriefing = settings.aiBriefing,
+            aiFlaggedNorads = ui.aiFlaggedNorads,
             nowMs = nowMs,
         )
     }
@@ -772,7 +743,7 @@ private fun TrackingPanel(
             Column(Modifier.weight(1f)) {
                 Text("推荐跟踪", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "按听况、过境与 AI 联网结果排序",
+                    text = "按听况与 AI 联网结果排序",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -805,11 +776,7 @@ private fun TrackingPanel(
         Spacer(Modifier.height(4.dp))
         if (picks.isEmpty()) {
             Text(
-                text = if (ui.passesReady) {
-                    "未来 24 小时没有近期有活动的低轨卫星。"
-                } else {
-                    "正在计算过境…"
-                },
+                text = "暂无可推荐的活跃低轨卫星。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -858,11 +825,11 @@ private fun TrackingRow(
     onToggleFavorite: () -> Unit,
 ) {
     val sat = pick.sat
-    val pass = pick.pass
-    val passText = if (pick.current) {
-        "正在过境 · 最高 ${elevationText(pass.maxElevation)} · 还剩 ${remainingText(nowMs, pass.losMs)}"
-    } else {
-        "下次过境 ${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockText()} · 最高 ${elevationText(pass.maxElevation)}"
+    val pass = pick.nextPass
+    val passText = when {
+        pass != null -> "下次过境 ${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockText()} · 最高 ${elevationText(pass.maxElevation)}"
+        isFavorite -> "24 小时内暂无可见过境"
+        else -> "关注后只计算这颗卫星的过境"
     }
     Row(
         modifier = Modifier
@@ -880,9 +847,6 @@ private fun TrackingRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (pick.current) {
-                    QqTag("过境中", QqBlue)
-                }
             }
             Text(
                 text = passText,
@@ -891,8 +855,8 @@ private fun TrackingRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val radio = pass.frequencyLabel?.let { freq ->
-                "$freq ${pass.mode.orEmpty()}".trim()
+            val radio = pass?.frequencyLabel?.let { freq ->
+                "$freq ${pass?.mode.orEmpty()}".trim()
             } ?: sat.primaryTransmitter?.let { tx ->
                 "${formatFrequency(tx.downlinkHz)} ${tx.mode.orEmpty()}".trim()
             }

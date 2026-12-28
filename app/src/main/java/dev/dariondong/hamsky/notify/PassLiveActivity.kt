@@ -25,6 +25,7 @@ internal data class LivePassInfo(
     val maxElevation: Double,
     val frequencyLabel: String?,
     val mode: String?,
+    val hasSstv: Boolean = false,
 )
 
 /**
@@ -42,6 +43,7 @@ internal object PassLiveCenter {
     private const val KEY_MAX_ELEVATION = "max_elevation"
     private const val KEY_FREQUENCY = "frequency"
     private const val KEY_MODE = "mode"
+    private const val KEY_HAS_SSTV = "has_sstv"
     private const val NOTIFICATION_ID = 2_100_000_000
     private const val TICK_REQUEST = 2_100_000_001
     private const val TICK_MS = 30_000L
@@ -57,6 +59,7 @@ internal object PassLiveCenter {
                 maxElevation = pass.maxElevation,
                 frequencyLabel = pass.frequencyLabel,
                 mode = pass.mode,
+                hasSstv = pass.hasSstv,
             ),
         )
     }
@@ -138,7 +141,7 @@ internal object PassLiveCenter {
             .setSmallIcon(R.drawable.ic_stat_satellite)
             .setColor(ContextCompat.getColor(context, R.color.qq_blue))
             .setContentTitle("正在过境 · ${info.name}")
-            .setContentText("最高 ${elevationText(info.maxElevation)} · $radio · 还剩 $remaining")
+            .setContentText("最高 ${elevationText(info.maxElevation)} · $radio · 还剩 $remaining${if (info.hasSstv) " · SSTV" else ""}")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -165,7 +168,7 @@ internal object PassLiveCenter {
         } else {
             builder.setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("最高 ${elevationText(info.maxElevation)} · $radio · 还剩 $remaining"),
+                    .bigText("最高 ${elevationText(info.maxElevation)} · $radio · 还剩 $remaining${if (info.hasSstv) " · SSTV" else ""}"),
             )
         }
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
@@ -204,6 +207,7 @@ internal object PassLiveCenter {
             .putLong(KEY_MAX_ELEVATION, info.maxElevation.toRawBits())
             .putString(KEY_FREQUENCY, info.frequencyLabel)
             .putString(KEY_MODE, info.mode)
+            .putBoolean(KEY_HAS_SSTV, info.hasSstv)
             .apply()
     }
 
@@ -221,6 +225,7 @@ internal object PassLiveCenter {
             maxElevation = Double.fromBits(prefs.getLong(KEY_MAX_ELEVATION, 0L)),
             frequencyLabel = prefs.getString(KEY_FREQUENCY, null),
             mode = prefs.getString(KEY_MODE, null),
+            hasSstv = prefs.getBoolean(KEY_HAS_SSTV, false),
         )
     }
 }

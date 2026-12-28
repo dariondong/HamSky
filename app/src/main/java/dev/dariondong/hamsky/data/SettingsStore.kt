@@ -40,6 +40,8 @@ class SettingsStore(context: Context) {
             editor.putString(KEY_AI_MODEL, DEFAULT_AI_MODEL)
                 .putString(KEY_AI_BRIEFING, "")
                 .putLong(KEY_AI_BRIEFING_AT, 0L)
+                .putString(KEY_AI_ACTIVITIES, "")
+                .putLong(KEY_AI_ACTIVITIES_AT, 0L)
         }
         editor.apply()
     }
@@ -70,6 +72,8 @@ class SettingsStore(context: Context) {
         aiApiKey = prefs.getString(KEY_AI_API_KEY, "") ?: "",
         aiBriefing = prefs.getString(KEY_AI_BRIEFING, "") ?: "",
         aiBriefingAtMs = prefs.getLong(KEY_AI_BRIEFING_AT, 0L),
+        aiActivitiesJson = prefs.getString(KEY_AI_ACTIVITIES, "") ?: "",
+        aiActivitiesAtMs = prefs.getLong(KEY_AI_ACTIVITIES_AT, 0L),
     )
 
     fun setCallsign(value: String) {
@@ -128,6 +132,8 @@ class SettingsStore(context: Context) {
         if (changed) {
             editor.putString(KEY_AI_BRIEFING, "")
             editor.putLong(KEY_AI_BRIEFING_AT, 0L)
+            editor.putString(KEY_AI_ACTIVITIES, "")
+            editor.putLong(KEY_AI_ACTIVITIES_AT, 0L)
         }
         editor.apply()
     }
@@ -143,6 +149,13 @@ class SettingsStore(context: Context) {
         prefs.edit()
             .putString(KEY_AI_BRIEFING, "")
             .putLong(KEY_AI_BRIEFING_AT, 0L)
+            .apply()
+    }
+
+    fun setAiActivities(json: String, atMs: Long) {
+        prefs.edit()
+            .putString(KEY_AI_ACTIVITIES, json)
+            .putLong(KEY_AI_ACTIVITIES_AT, atMs)
             .apply()
     }
 
@@ -174,6 +187,8 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_API_KEY = "ai_api_key"
         private const val KEY_AI_BRIEFING = "ai_briefing"
         private const val KEY_AI_BRIEFING_AT = "ai_briefing_at"
+        private const val KEY_AI_ACTIVITIES = "ai_activities"
+        private const val KEY_AI_ACTIVITIES_AT = "ai_activities_at"
         private const val KEY_AI_MODEL_MIGRATED = "ai_model_migrated_v4"
     }
 }

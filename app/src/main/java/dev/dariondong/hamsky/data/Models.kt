@@ -100,6 +100,20 @@ data class AmsatReportMode(
     val displayName: String,
 )
 
+@Serializable
+data class SatelliteActivity(
+    val title: String = "",
+    val summary: String = "",
+    @SerialName("when") val whenText: String = "",
+    val satellites: List<String> = emptyList(),
+    val source: String = "",
+)
+
+@Serializable
+data class SatelliteActivities(
+    val activities: List<SatelliteActivity> = emptyList(),
+)
+
 data class SatInfo(
     val noradId: Int,
     val name: String,
@@ -187,6 +201,7 @@ data class PassWindow(
     val mode: String?,
     val downlinkHz: Long?,
     val hasSstv: Boolean = false,
+    val isHighOrbit: Boolean = false,
 ) {
     val durationMs: Long get() = (losMs - aosMs).coerceAtLeast(0L)
 }
@@ -217,6 +232,8 @@ data class UserSettings(
     val aiApiKey: String = "",
     val aiBriefing: String = "",
     val aiBriefingAtMs: Long = 0L,
+    val aiActivitiesJson: String = "",
+    val aiActivitiesAtMs: Long = 0L,
 )
 
 @Serializable

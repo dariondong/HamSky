@@ -16,6 +16,14 @@ import kotlin.time.Instant
  * Android dependencies, which keeps it directly unit-testable on the JVM.
  */
 object PassEngine {
+    /**
+     * The pass list and background worker only ever compute satellites the
+     * user explicitly followed in the library. The full global catalog is
+     * never propagated in the background.
+     */
+    fun forFavorites(satellites: List<SatInfo>, favorites: Set<Int>): List<SatInfo> =
+        satellites.filter { it.noradId in favorites }
+
     fun compute(
         satellites: List<SatInfo>,
         observerLat: Double,
@@ -80,6 +88,7 @@ object PassEngine {
                     mode = primary?.mode,
                     downlinkHz = primary?.downlinkHz,
                     hasSstv = info.isSstv,
+                    isHighOrbit = info.omm.meanMotion < 11.25,
                 )
             }
         }
