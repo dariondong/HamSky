@@ -296,12 +296,14 @@ private fun ReportDialog(
     var submitting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf<String?>(null) }
-    val reportOptions = listOf(
-        "Heard" to "听到",
-        "Not Heard" to "未听到",
-        "Telemetry Only" to "遥测",
-        "Crew Active" to "航天员操作",
-    )
+    val reportOptions = buildList {
+        add("Heard" to "听到")
+        add("Not Heard" to "未听到")
+        add("Telemetry Only" to "遥测")
+        if (sat.reportModes.any { it.apiName.contains("Crew", ignoreCase = true) }) {
+            add("Crew Active" to "航天员操作")
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
@@ -320,19 +322,17 @@ private fun ReportDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (sat.reportModes.size > 1) {
-                    Text("模式", style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        sat.reportModes.forEach { mode ->
-                            QqChoiceChip(
-                                text = mode.displayName,
-                                selected = selectedMode == mode.apiName,
-                                onClick = { selectedMode = mode.apiName },
-                            )
-                        }
+                Text("模式", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    sat.reportModes.forEach { mode ->
+                        QqChoiceChip(
+                            text = mode.displayName,
+                            selected = selectedMode == mode.apiName,
+                            onClick = { selectedMode = mode.apiName },
+                        )
                     }
                 }
                 Text("结果", style = MaterialTheme.typography.labelMedium)
