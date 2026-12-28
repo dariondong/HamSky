@@ -25,8 +25,8 @@ android {
         applicationId = "dev.dariondong.hamsky"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.4.7"
+        versionCode = 12
+        versionName = "0.4.8"
 
         buildConfigField("String", "GITHUB_URL", "\"https://github.com/dariondong/HamSky\"")
         buildConfigField("String", "AMSAT_STATUS_URL", "\"https://www.amsat.org/status/\"")

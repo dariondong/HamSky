@@ -70,6 +70,7 @@ import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
 import dev.dariondong.hamsky.ui.components.QqStarButton
 import dev.dariondong.hamsky.ui.components.SatelliteMapView
+import dev.dariondong.hamsky.ui.components.SatelliteVisual
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.rememberNow
@@ -510,6 +511,8 @@ private fun DetailHero(sat: SatInfo, aiFlagged: Boolean = false) {
                 Spacer(Modifier.height(6.dp))
                 ActivityChip(sat.activity)
             }
+            Spacer(Modifier.width(10.dp))
+            SatelliteVisual(sat = sat, size = 110.dp)
         }
         Spacer(Modifier.height(12.dp))
         Row(
