@@ -39,3 +39,37 @@ fun aiSatelliteNorads(names: List<String>, satellites: List<SatInfo>): Set<Int> 
         .map { it.noradId }
         .toSet()
 }
+
+/**
+ * Build-once name/NORAD index. The catalog is large (~17k satellites), so
+ * resolving AI activity cards must not linearly rescan it on every recomposition.
+ */
+class AiSatelliteLookup(satellites: List<SatInfo>) {
+    private val byNorad: Map<Int, SatInfo> = satellites.associateBy { it.noradId }
+    private val byName: Map<String, SatInfo> = buildMap {
+        for (sat in satellites) {
+            val variants = buildList {
+                add(sat.name)
+                add(sat.fullName)
+                addAll(sat.amsatNames)
+            }
+            for (variant in variants) {
+                val key = normalizeAiSatelliteName(variant)
+                if (key.isNotEmpty()) putIfAbsent(key, sat)
+            }
+        }
+    }
+
+    fun findNorad(noradId: Int): SatInfo? = byNorad[noradId]
+
+    fun findName(name: String): SatInfo? {
+        val query = normalizeAiSatelliteName(name)
+        if (query.isEmpty()) return null
+        val target = when (query) {
+            "INTERNATIONALSPACESTATION", "SPACESTATIONISS" -> "ISS"
+            "CHINESESPACESTATION", "TIANGONG" -> "CSS"
+            else -> query
+        }
+        return byName[target]
+    }
+}

@@ -81,7 +81,7 @@ import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
-import dev.dariondong.hamsky.util.findSatelliteForAiName
+import dev.dariondong.hamsky.util.AiSatelliteLookup
 import dev.dariondong.hamsky.util.endMs
 import dev.dariondong.hamsky.util.isExpired
 import dev.dariondong.hamsky.util.localTimeText
@@ -308,7 +308,8 @@ private fun ActivityPage(
 ) {
     val settings = ui.settings
     val hasKey = settings.aiApiKey.isNotBlank()
-    val tickNow by rememberNow(intervalMs = 1000L)
+    val tickNow by rememberNow(intervalMs = if (ui.aiActivityLoading) 1000L else 60_000L)
+    val satelliteLookup = remember(ui.satellites) { AiSatelliteLookup(ui.satellites) }
     val cards = remember(settings.aiActivitiesJson, nowMs / 60_000) {
         decodeActivities(settings.aiActivitiesJson).activities
             .filterNot { it.isExpired(nowMs) }
@@ -417,7 +418,7 @@ private fun ActivityPage(
                         }
                         val linkedNames = if (card.satelliteNorads.isNotEmpty()) {
                             card.satelliteNorads.mapNotNull { id ->
-                                ui.satellites.firstOrNull { it.noradId == id }?.name
+                                satelliteLookup.findNorad(id)?.name
                             }.ifEmpty { card.satellites }
                         } else {
                             card.satellites
@@ -425,7 +426,7 @@ private fun ActivityPage(
                         if (linkedNames.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 linkedNames.forEach { name ->
-                                    val sat = findSatelliteForAiName(name, ui.satellites)
+                                    val sat = satelliteLookup.findName(name)
                                     val next = sat?.let { found ->
                                         ui.passes
                                             .filter { it.noradId == found.noradId && it.losMs > nowMs }

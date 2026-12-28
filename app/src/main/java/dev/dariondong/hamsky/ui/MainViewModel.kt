@@ -16,7 +16,7 @@ import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.orbit.PassEngine
 import dev.dariondong.hamsky.notify.PassLiveCenter
 import dev.dariondong.hamsky.util.maidenheadToLatLon
-import dev.dariondong.hamsky.util.aiSatelliteNorads
+import dev.dariondong.hamsky.util.AiSatelliteLookup
 import dev.dariondong.hamsky.util.decodeActivities
 import dev.dariondong.hamsky.util.encodeActivities
 import dev.dariondong.hamsky.util.mergeActivities
@@ -147,9 +147,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val activities = decodeActivities(activitiesJson)
         val now = System.currentTimeMillis()
         val active = activities.activities.filterNot { it.isExpired(now) }
-        val names = active.flatMap { it.satellites }
-        val ids = active.flatMap { it.satelliteNorads }.toSet() +
-            aiSatelliteNorads(names, satellites)
+        val lookup = AiSatelliteLookup(satellites)
+        val ids = active.flatMap { it.satelliteNorads }.toMutableSet()
+        active.forEach { activity ->
+            activity.satellites.forEach { name ->
+                lookup.findName(name)?.let { ids.add(it.noradId) }
+            }
+        }
         ids
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
