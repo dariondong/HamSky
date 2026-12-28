@@ -665,14 +665,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onTrace = addTrace,
                 )
             }
-            result.onSuccess { json ->
-                val incoming = decodeActivities(json)
+            result.onSuccess { research ->
+                val remaining = existing.activities.filterNot { old ->
+                    research.removed.any { it.matches(old) }
+                }
+                val deleted = existing.activities.size - remaining.size
                 val merged = mergeActivities(
-                    existing = existing,
-                    incoming = incoming,
+                    existing = dev.dariondong.hamsky.data.SatelliteActivities(remaining),
+                    incoming = research.activities,
                     nowMs = System.currentTimeMillis(),
                 )
                 settingsStore.setAiActivities(encodeActivities(merged), System.currentTimeMillis())
+                if (deleted > 0) addTrace("删除 $deleted 条过期/重复/不再准确的旧活动")
                 addTrace("处理完成，合并后共有 ${merged.activities.size} 条活动")
             }.onFailure { error ->
                 addTrace("失败：${error.message ?: "AI 卫星活动抓取失败"}")
