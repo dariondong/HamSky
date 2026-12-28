@@ -46,14 +46,35 @@ dismiss_anr() {
   fi
 }
 
-tap_by_text() {
+locate_by_text() {
   dismiss_anr
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
   adb pull /sdcard/ui.xml /tmp/ui-tap.xml >/dev/null 2>&1 || return 1
+  python3 tools/emulator_tap.py /tmp/ui-tap.xml "$1" "${2:-any}" 2>/dev/null
+}
+
+tap_by_text() {
   local coords
-  coords="$(python3 tools/emulator_tap.py /tmp/ui-tap.xml "$1" "${2:-any}" 2>/dev/null)" || return 1
+  coords="$(locate_by_text "$1" "${2:-any}")" || return 1
   echo "Tap '$1' -> ${coords}"
   adb shell input tap ${coords}
+}
+
+scroll_and_tap() {
+  local label="$1"
+  local coords
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    coords="$(locate_by_text "${label}" any)" || true
+    if [ -n "${coords}" ]; then
+      echo "Tap scrolled '${label}' -> ${coords}"
+      adb shell input tap ${coords}
+      return 0
+    fi
+    adb shell input swipe 540 1900 540 800 250
+    sleep 1
+  done
+  echo "not found after scrolling: ${label}"
+  return 1
 }
 
 shot() {
@@ -84,11 +105,29 @@ fi
 shot 01-home.png
 capture_ui screens/ui-home.xml
 
-# Search / catalog page.
+# Search / catalog page, then detail and offline map.
 if tap_by_text "搜索卫星、频率、NORAD"; then
   sleep 4
   shot 02-catalog.png
   capture_ui screens/ui-catalog.xml
+  if scroll_and_tap "RS-44"; then
+    sleep 4
+    shot 02b-detail.png
+    capture_ui screens/ui-detail.xml
+    if scroll_and_tap "展开地图"; then
+      sleep 4
+      shot 02c-map.png
+      capture_ui screens/ui-map.xml
+      # Pan the map.
+      adb shell input swipe 700 1250 480 1250 300
+      sleep 2
+      shot 02d-map-panned.png
+      adb shell input keyevent KEYCODE_BACK
+      sleep 2
+    fi
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+  fi
   adb shell input keyevent KEYCODE_BACK
   sleep 2
 fi
@@ -113,10 +152,34 @@ if tap_by_text "配置 AI"; then
   sleep 2
 fi
 
+# RSS subscription section.
+if tap_by_text "RSS 订阅"; then
+  sleep 10
+  shot 05b-rss.png
+  capture_ui screens/ui-rss.xml
+  # Scroll a little to show translated-ready reading cards.
+  adb shell input swipe 540 1700 540 900 300
+  sleep 2
+  shot 05c-rss-scrolled.png
+fi
+
 tab_tap "我的" 7
 sleep 4
 shot 06-me.png
 capture_ui screens/ui-me.xml
+
+# Test notification (Me -> 发送测试通知; permission was granted above).
+if scroll_and_tap "发送测试通知"; then
+  sleep 2
+  shot 07-test-notification.png
+  adb shell dumpsys notification --noredact > screens/notifications.txt 2>&1 || true
+  grep -i "hamsky" screens/notifications.txt | head -20 || true
+  adb shell cmd statusbar expand-notifications
+  sleep 2
+  shot 08-notification-shade.png
+  adb shell cmd statusbar collapse || true
+  sleep 1
+fi
 
 # Runtime evidence.
 adb shell dumpsys alarm > screens/alarms.txt 2>&1 || true
