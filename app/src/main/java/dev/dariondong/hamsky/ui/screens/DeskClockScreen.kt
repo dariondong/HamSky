@@ -385,7 +385,7 @@ private fun DeskPassCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${countdownText(next.aosMs, now)} 后开始",
+                        text = "${countdownText(next.aosMs, now)}开始",
                         color = DeskText.copy(alpha = 0.88f),
                         fontSize = 14.sp,
                     )

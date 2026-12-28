@@ -217,6 +217,7 @@ if scroll_and_tap "发送测试通知"; then
 fi
 
 # Landscape desk clock mode (launched directly by activity name).
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -n dev.dariondong.hamsky/.DeskClockActivity
 sleep 5
 shot 09-desk-clock.png
