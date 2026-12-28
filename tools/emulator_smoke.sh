@@ -87,7 +87,9 @@ capture_ui() {
 }
 
 adb shell am start -W -n dev.dariondong.hamsky/.MainActivity
-sleep 10
+sleep 0.8
+shot 00-splash.png
+sleep 9
 dismiss_anr
 adb shell am start -W -n dev.dariondong.hamsky/.MainActivity >/dev/null 2>&1 || true
 sleep 6
