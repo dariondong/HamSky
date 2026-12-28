@@ -90,7 +90,10 @@ class SatelliteRepository(context: Context) {
             }
 
             val requests = buildList {
-                if (gpDue) add(FetchTarget("gp.json", CELESTRAK_URL, "轨道"))
+                if (gpDue) {
+                    add(FetchTarget("gp.json", CELESTRAK_URL, "轨道"))
+                    add(FetchTarget("gp_amsat.json", AMSAT_GP_URL, "轨道"))
+                }
                 if (amsatDue) {
                     add(FetchTarget("catalog.json", AMSAT_CATALOG_URL, "活动"))
                     add(FetchTarget("reports.json", AMSAT_REPORTS_URL, "活动"))
@@ -118,7 +121,7 @@ class SatelliteRepository(context: Context) {
                     try {
                         writeCache(outcome.name, body)
                         when (outcome.name) {
-                            "gp.json" -> { gpOk = true; updatedSources += "轨道" }
+                            "gp.json", "gp_amsat.json" -> { gpOk = true; updatedSources += "轨道" }
                             "reports.json" -> { reportsOk = true; amsatAnyOk = true; updatedSources += "活动" }
                             "catalog.json", "summary.json" -> { amsatAnyOk = true; if ("活动" !in updatedSources) updatedSources += "活动" }
                             "transmitters.json" -> { txOk = true; updatedSources += "发射机" }
@@ -221,7 +224,22 @@ class SatelliteRepository(context: Context) {
 
     private fun buildSnapshot(): DataSnapshot {
         val now = System.currentTimeMillis()
-        val gp = decode<List<OrbitMeanElementsMessage>>(readSource("gp.json"), emptyList())
+        val celestrakGp = decode<List<OrbitMeanElementsMessage>>(readSource("gp.json"), emptyList())
+        val amsatGp = decode<List<OrbitMeanElementsMessage>>(readSource("gp_amsat.json"), emptyList())
+        val amsatGpNames = decode<List<AmsatGpName>>(readSource("gp_amsat.json"), emptyList())
+            .mapNotNull { item ->
+                val id = item.noradCatId ?: return@mapNotNull null
+                item.amsatName.takeIf { it.isNotBlank() }?.let { id to it }
+            }
+            .toMap()
+        // The union of CelesTrak's amateur group and AMSAT's twice-daily GP
+        // distribution. Duplicate NORAD ids keep whichever element set has the
+        // newer epoch. This keeps the library usable for objects that are no
+        // longer listed in CelesTrak's amateur group, including 6-digit ids.
+        val gpByNorad = (celestrakGp + amsatGp)
+            .filter { it.noradCatId > 0 }
+            .groupBy { it.noradCatId.toInt() }
+        val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
         val catalog = decode<AmsatCatalogResponse>(readSource("catalog.json"), AmsatCatalogResponse()).data
         val reportsPayload = decode<AmsatReportsResponse>(readSource("reports.json"), AmsatReportsResponse())
         val summaryPayload = decode<AmsatSummaryResponse>(readSource("summary.json"), AmsatSummaryResponse())
@@ -291,19 +309,28 @@ class SatelliteRepository(context: Context) {
                 hasNotHeard -> ActivityLevel.QUIET
                 else -> ActivityLevel.UNKNOWN
             }
+            val recentHeardCount = recentSummary
+                .filter { it.report == "Heard" || it.report == "Crew Active" }
+                .sumOf { it.reportCount }
+                .coerceAtLeast(0)
 
             val names = catalogRows
                 .sortedByDescending { it.reportCount }
                 .map { it.displayName }
                 .filter { it.isNotBlank() }
                 .distinct()
+            val gpName = amsatGpNames[norad]?.takeIf { it.isNotBlank() }
             val title = names
                 .groupingBy { it.substringBefore(" [").trim() }
                 .eachCount()
                 .maxByOrNull { it.value }
                 ?.key
                 ?.ifBlank { null }
-                ?: omm.objectName
+                ?: gpName
+                ?: omm.objectName.ifBlank { "#$norad" }
+            val aliases = (names + listOfNotNull(gpName))
+                .filter { it.isNotBlank() && it != title }
+                .distinct()
 
             val tx = txByNorad[norad].orEmpty()
                 .map { item ->
@@ -324,11 +351,11 @@ class SatelliteRepository(context: Context) {
             SatInfo(
                 noradId = norad,
                 name = title,
-                fullName = omm.objectName,
+                fullName = omm.objectName.ifBlank { title },
                 objectId = omm.objectId,
                 omm = omm,
                 epochMs = omm.epoch.toEpochMilliseconds(),
-                amsatNames = names,
+                amsatNames = aliases,
                 website = catalogRows.firstNotNullOfOrNull { it.website?.takeIf(String::isNotBlank) },
                 reportCount = catalogRows.sumOf { it.reportCount },
                 latestReportMs = latestTime,
@@ -337,6 +364,7 @@ class SatelliteRepository(context: Context) {
                 latestGrid = latestReport?.gridSquare?.takeIf { it.isNotBlank() },
                 transmitters = tx,
                 activity = activity,
+                recentHeardCount = recentHeardCount,
             )
         }.sortedWith(
             compareBy<SatInfo> { activityPriority(it.activity) }
@@ -385,9 +413,10 @@ class SatelliteRepository(context: Context) {
     }
 
     companion object {
-        private const val USER_AGENT = "HamSky/0.1 (+https://github.com/dariondong/HamSky)"
+        private const val USER_AGENT = "HamSky/0.2 (+https://github.com/dariondong/HamSky)"
 
         private const val CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json"
+        private const val AMSAT_GP_URL = "https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json"
         private const val AMSAT_CATALOG_URL = "https://www.amsat.org/status/api/v1/catalog.php?include_stats=true"
         private const val AMSAT_REPORTS_URL = "https://www.amsat.org/status/api/v1/reports.php?hours=24&limit=100"
         private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"

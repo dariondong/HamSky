@@ -1,11 +1,25 @@
 package dev.dariondong.hamsky.ui.components
 
+import android.graphics.BitmapFactory
 import android.graphics.Paint
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,7 +53,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +63,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -79,7 +99,9 @@ import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.passQualityLabel
 import dev.dariondong.hamsky.util.reportStatusLabel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -157,14 +179,29 @@ fun QqChoiceChip(
     modifier: Modifier = Modifier,
 ) {
     val shape = CircleShape
+    val background by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(180),
+        label = "chipBackground",
+    )
+    val foreground by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(180),
+        label = "chipForeground",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(180),
+        label = "chipBorder",
+    )
     Surface(
         modifier = modifier
             .clip(shape)
             .clickable { onClick() },
         shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = background,
+        contentColor = foreground,
+        border = BorderStroke(1.dp, borderColor),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -186,10 +223,32 @@ fun SoftCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
-    val clickModifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "cardPressScale",
+    )
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .then(clickModifier),
         shape = shape,
@@ -253,6 +312,95 @@ fun SatelliteBadge(noradId: Int, size: Dp = 46.dp, modifier: Modifier = Modifier
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(size * 0.56f),
+        )
+    }
+}
+
+@Composable
+fun ProfileAvatar(
+    avatarPath: String,
+    callsign: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val image by produceState<ImageBitmap?>(initialValue = null, key1 = avatarPath) {
+        value = if (avatarPath.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(avatarPath)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
+    val initial = callsign.take(2).uppercase().ifBlank { "AM" }
+    val fontSize = with(LocalDensity.current) { (size.value * 0.34f).sp }
+    val clickModifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .then(clickModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Crossfade(targetState = image, animationSpec = tween(240), label = "profileAvatar") { bitmap ->
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "头像",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.linearGradient(listOf(QqBlue, QqBlueDeep))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = initial,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = fontSize),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QqStarButton(
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 20.dp,
+    contentDescription: String? = null,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.14f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "starScale",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (isFavorite) QqBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+        animationSpec = tween(180),
+        label = "starTint",
+    )
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            imageVector = Icons.Default.Star,
+            contentDescription = contentDescription ?: if (isFavorite) "取消关注" else "关注",
+            tint = tint,
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
         )
     }
 }
@@ -495,64 +643,66 @@ fun SatelliteRow(
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             SatelliteBadge(sat.noradId, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = sat.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = sat.fullName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when {
-                            nextPass == null -> "暂无可用过境"
-                            nowMs in nextPass.aosMs..nextPass.losMs -> "正在过境"
-                            else -> "下一场 ${nextPass.aosMs.dayLabel(nowMs)} ${nextPass.aosMs.clockText()}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (nextPass != null && nowMs in nextPass.aosMs..nextPass.losMs) {
-                            QqBlue
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                    )
-                    sat.primaryTransmitter?.let { tx ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = " · ${formatFrequency(tx.downlinkHz)} ${tx.mode}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = sat.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "#${sat.noradId} · ${sat.fullName}",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ActivityChip(sat.activity)
-                Spacer(Modifier.height(4.dp))
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = if (isFavorite) "取消关注" else "关注",
-                        tint = if (isFavorite) QqBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                        modifier = Modifier.size(20.dp),
+                    QqStarButton(
+                        isFavorite = isFavorite,
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(32.dp),
+                        iconSize = 20.dp,
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (sat.recentHeardCount > 0) {
+                        QqTag("近期听到 · ${sat.recentHeardCount} 次", QqGreen)
+                    } else {
+                        ActivityChip(sat.activity)
+                    }
+                    if (sat.transmitters.isNotEmpty()) {
+                        QqTag("${sat.transmitters.size} 个频率", QqBlue)
+                    }
+                    sat.primaryTransmitter?.mode?.takeIf { it.isNotBlank() }?.let { mode ->
+                        QqTag(mode, QqBlue)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = when {
+                        nextPass == null -> "暂无可用过境"
+                        nowMs in nextPass.aosMs..nextPass.losMs -> "正在过境 · 最高 ${elevationText(nextPass.maxElevation)}"
+                        else -> "下次过境 ${nextPass.aosMs.dayLabel(nowMs)} ${nextPass.aosMs.clockText()} · 最高 ${elevationText(nextPass.maxElevation)}"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (nextPass != null && nowMs in nextPass.aosMs..nextPass.losMs) {
+                        QqBlue
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -635,14 +785,12 @@ fun PassCard(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(30.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = if (isFavorite) "取消关注" else "关注",
-                        tint = if (isFavorite) QqBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                QqStarButton(
+                    isFavorite = isFavorite,
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(30.dp),
+                    iconSize = 18.dp,
+                )
                 ElevationArc(
                     maxElevation = pass.maxElevation,
                     modifier = Modifier.size(width = 44.dp, height = 30.dp),

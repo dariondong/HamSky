@@ -27,6 +27,7 @@ import dev.dariondong.hamsky.util.remainingText
 object NotificationContract {
     const val ACTION_PASS_ALARM = "dev.dariondong.hamsky.action.PASS_ALARM"
     const val CHANNEL_PASS = "pass_alerts"
+    const val CHANNEL_ACTIVITY = "activity_alerts"
 
     const val ALERT_LEAD = "lead"
     const val ALERT_START = "start"
@@ -41,6 +42,8 @@ object NotificationContract {
     const val EXTRA_FREQUENCY_LABEL = "frequency_label"
     const val EXTRA_MODE = "mode"
     const val EXTRA_OPEN_NORAD = "open_norad_id"
+    const val EXTRA_OPEN_TAB = "open_tab"
+    const val TAB_FEED = "feed"
 }
 
 object NotificationChannels {
@@ -57,6 +60,17 @@ object NotificationChannels {
             setShowBadge(true)
         }
         manager.createNotificationChannel(channel)
+
+        val activityChannel = NotificationChannel(
+            NotificationContract.CHANNEL_ACTIVITY,
+            context.getString(R.string.channel_activity_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = context.getString(R.string.channel_activity_description)
+            enableVibration(false)
+            setShowBadge(true)
+        }
+        manager.createNotificationChannel(activityChannel)
     }
 }
 

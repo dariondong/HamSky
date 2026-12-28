@@ -10,6 +10,15 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +54,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dariondong.hamsky.R
+import dev.dariondong.hamsky.notify.RealtimeNotifications
 import dev.dariondong.hamsky.ui.components.QqBottomBar
 import dev.dariondong.hamsky.ui.screens.CatalogScreen
 import dev.dariondong.hamsky.ui.screens.DetailScreen
 import dev.dariondong.hamsky.ui.screens.FeedScreen
 import dev.dariondong.hamsky.ui.screens.HomeScreen
+import dev.dariondong.hamsky.ui.screens.MapScreen
 import dev.dariondong.hamsky.ui.screens.MeScreen
 import dev.dariondong.hamsky.ui.screens.PassScreen
 import dev.dariondong.hamsky.ui.theme.HamSkyTheme
@@ -60,12 +73,21 @@ import dev.dariondong.hamsky.util.readPermissions
 @Composable
 fun HamSkyRoot(viewModel: MainViewModel) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    val news by viewModel.newsState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val permissions = remember(ui.permissionTick) { readPermissions(context) }
+    var pendingTestNotification by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) {
+    ) { granted ->
         viewModel.bumpPermissionTick()
+        if (granted && pendingTestNotification) {
+            val posted = RealtimeNotifications.showTestNotification(context)
+            pendingTestNotification = false
+            viewModel.flash(if (posted) "测试通知已发送" else "无法发送通知，请检查通知权限")
+        } else if (!granted) {
+            pendingTestNotification = false
+        }
     }
 
     val requestNotificationPermission: () -> Unit = {
@@ -80,41 +102,113 @@ fun HamSkyRoot(viewModel: MainViewModel) {
     }
     val openNotificationSettings: () -> Unit = { launchAppNotificationSettings(context) }
     val openExactAlarmSettings: () -> Unit = { launchExactAlarmSettings(context) }
+    val sendTestNotification: () -> Unit = {
+        if (permissions.notificationsEnabled) {
+            val posted = RealtimeNotifications.showTestNotification(context)
+            viewModel.flash(if (posted) "测试通知已发送" else "无法发送通知")
+        } else {
+            val needsRuntimePermission = Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            if (needsRuntimePermission) {
+                pendingTestNotification = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                launchAppNotificationSettings(context)
+            }
+        }
+    }
+
+    var lastDetailNorad by remember { mutableStateOf<Int?>(null) }
+    if (ui.selectedNorad != null) lastDetailNorad = ui.selectedNorad
+    val detailUi = if (ui.selectedNorad != null || lastDetailNorad == null) {
+        ui
+    } else {
+        ui.copy(selectedNorad = lastDetailNorad)
+    }
 
     HamSkyTheme {
         BackHandler(
-            enabled = ui.selectedNorad != null || ui.catalogOpen || ui.tab != AppTab.HOME,
+            enabled = ui.mapOpen || ui.selectedNorad != null || ui.catalogOpen || ui.tab != AppTab.HOME,
         ) {
             when {
+                ui.mapOpen -> viewModel.closeMap()
                 ui.selectedNorad != null -> viewModel.closeSatellite()
                 ui.catalogOpen -> viewModel.closeCatalog()
                 else -> viewModel.selectTab(AppTab.HOME)
             }
         }
 
-        when {
-            !ui.ready -> LoadingScreen()
-            ui.selectedNorad != null -> DetailScreen(
-                ui = ui,
-                onBack = viewModel::closeSatellite,
-                onToggleFavorite = viewModel::toggleFavorite,
-            )
-            ui.catalogOpen -> CatalogScreen(
-                ui = ui,
-                onBack = viewModel::closeCatalog,
-                onOpenSatellite = viewModel::openSatellite,
-                onToggleFavorite = viewModel::toggleFavorite,
-            )
-            else -> MainTabs(
-                ui = ui,
-                viewModel = viewModel,
-                permissions = permissions,
-                onRefresh = viewModel::refresh,
-                onRequestNotificationPermission = requestNotificationPermission,
-                onOpenNotificationSettings = openNotificationSettings,
-                onOpenExactAlarmSettings = openExactAlarmSettings,
-                onFollowPopular = viewModel::followPopularActive,
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            AnimatedVisibility(
+                visible = !ui.ready,
+                enter = fadeIn(tween(260)),
+                exit = fadeOut(tween(240)),
+            ) {
+                LoadingScreen()
+            }
+
+            AnimatedVisibility(
+                visible = ui.ready,
+                enter = fadeIn(tween(360)) + scaleIn(
+                    initialScale = 0.97f,
+                    animationSpec = tween(360),
+                ),
+                exit = fadeOut(tween(200)),
+            ) {
+                MainTabs(
+                    ui = ui,
+                    news = news,
+                    viewModel = viewModel,
+                    permissions = permissions,
+                    onRequestNotificationPermission = requestNotificationPermission,
+                    onOpenNotificationSettings = openNotificationSettings,
+                    onOpenExactAlarmSettings = openExactAlarmSettings,
+                    onTestNotification = sendTestNotification,
+                    onFollowPopular = viewModel::followPopularActive,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = ui.ready && ui.catalogOpen,
+                enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                CatalogScreen(
+                    ui = ui,
+                    onBack = viewModel::closeCatalog,
+                    onOpenSatellite = viewModel::openSatellite,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = ui.ready && ui.selectedNorad != null,
+                enter = slideInHorizontally(tween(310)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                DetailScreen(
+                    ui = detailUi,
+                    onBack = viewModel::closeSatellite,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onOpenMap = viewModel::openMap,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = ui.ready && ui.mapOpen && ui.selectedNorad != null,
+                enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                MapScreen(
+                    ui = detailUi,
+                    onBack = viewModel::closeMap,
+                )
+            }
         }
     }
 }
@@ -122,12 +216,13 @@ fun HamSkyRoot(viewModel: MainViewModel) {
 @Composable
 private fun MainTabs(
     ui: UiState,
+    news: NewsState,
     viewModel: MainViewModel,
     permissions: PermissionSnapshot,
-    onRefresh: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
+    onTestNotification: () -> Unit,
     onFollowPopular: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -144,56 +239,77 @@ private fun MainTabs(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        val screenModifier = Modifier.padding(padding)
-        when (ui.tab) {
-            AppTab.HOME -> HomeScreen(
-                ui = ui,
-                permissions = permissions,
-                onOpenCatalog = viewModel::openCatalog,
-                onOpenSatellite = viewModel::openSatellite,
-                onToggleFavorite = viewModel::toggleFavorite,
-                onFollowPopular = onFollowPopular,
-                onRefresh = onRefresh,
-                onOpenPassTab = { viewModel.selectTab(AppTab.PASS) },
-                onOpenMe = { viewModel.selectTab(AppTab.ME) },
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                onOpenExactAlarmSettings = onOpenExactAlarmSettings,
-                modifier = screenModifier,
-            )
-            AppTab.PASS -> PassScreen(
-                ui = ui,
-                onOpenSatellite = viewModel::openSatellite,
-                onToggleFavorite = viewModel::toggleFavorite,
-                onRefresh = onRefresh,
-                modifier = screenModifier,
-            )
-            AppTab.FEED -> FeedScreen(
-                ui = ui,
-                onAskAi = viewModel::askAi,
-                onOpenAiSettings = viewModel::openAiSettings,
-                onOpenSatellite = viewModel::openSatellite,
-                onRefresh = onRefresh,
-                modifier = screenModifier,
-            )
-            AppTab.ME -> MeScreen(
-                ui = ui,
-                permissions = permissions,
-                onRefresh = onRefresh,
-                onOpenNotificationSettings = onOpenNotificationSettings,
-                onOpenExactAlarmSettings = onOpenExactAlarmSettings,
-                onSetNotifyEnabled = viewModel::setNotifyEnabled,
-                onSetNotifyAtStart = viewModel::setNotifyAtStart,
-                onSetLeadMinutes = viewModel::setLeadMinutes,
-                onSetMinElevation = viewModel::setMinElevation,
-                onSetNotifyScope = viewModel::setNotifyScope,
-                onUpdateCallsign = viewModel::updateCallsign,
-                onUpdateLocation = viewModel::updateLocation,
-                onSetAiConfig = viewModel::setAiConfig,
-                onClearAiBriefing = viewModel::clearAiBriefing,
-                requestOpenAiDialog = ui.aiDialogRequested,
-                onAiDialogRequestConsumed = viewModel::consumeAiDialogRequest,
-                modifier = screenModifier,
-            )
+        AnimatedContent(
+            targetState = ui.tab,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (
+                    fadeIn(tween(200)) + slideInHorizontally(tween(240)) {
+                        if (forward) it / 8 else -it / 8
+                    }
+                    ) togetherWith (
+                    fadeOut(tween(140)) + slideOutHorizontally(tween(200)) {
+                        if (forward) -it / 8 else it / 8
+                    }
+                    )
+            },
+            label = "tab-content",
+        ) { tab ->
+            when (tab) {
+                AppTab.HOME -> HomeScreen(
+                    ui = ui,
+                    permissions = permissions,
+                    onOpenCatalog = viewModel::openCatalog,
+                    onOpenSatellite = viewModel::openSatellite,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onFollowPopular = onFollowPopular,
+                    onOpenPassTab = { viewModel.selectTab(AppTab.PASS) },
+                    onOpenMe = { viewModel.selectTab(AppTab.ME) },
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onOpenExactAlarmSettings = onOpenExactAlarmSettings,
+                )
+                AppTab.PASS -> PassScreen(
+                    ui = ui,
+                    onOpenSatellite = viewModel::openSatellite,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onRefresh = viewModel::refresh,
+                )
+                AppTab.FEED -> FeedScreen(
+                    ui = ui,
+                    news = news,
+                    onAskAi = viewModel::askAi,
+                    onOpenAiSettings = viewModel::openAiSettings,
+                    onOpenSatellite = viewModel::openSatellite,
+                    onRefreshReports = viewModel::refresh,
+                    onRefreshNews = viewModel::refreshNews,
+                    onTranslateNews = viewModel::translateNewsItem,
+                )
+                AppTab.ME -> MeScreen(
+                    ui = ui,
+                    permissions = permissions,
+                    onRefresh = viewModel::refresh,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenExactAlarmSettings = onOpenExactAlarmSettings,
+                    onSetNotifyEnabled = viewModel::setNotifyEnabled,
+                    onSetNotifyAtStart = viewModel::setNotifyAtStart,
+                    onSetNotifyActivity = viewModel::setNotifyActivity,
+                    onTestNotification = onTestNotification,
+                    onSetLeadMinutes = viewModel::setLeadMinutes,
+                    onSetMinElevation = viewModel::setMinElevation,
+                    onSetNotifyScope = viewModel::setNotifyScope,
+                    onUpdateCallsign = viewModel::updateCallsign,
+                    onUpdateLocation = viewModel::updateLocation,
+                    onUpdateAvatar = viewModel::updateAvatar,
+                    onClearAvatar = viewModel::clearAvatar,
+                    onSetAiConfig = viewModel::setAiConfig,
+                    onClearAiBriefing = viewModel::clearAiBriefing,
+                    requestOpenAiDialog = ui.aiDialogRequested,
+                    onAiDialogRequestConsumed = viewModel::consumeAiDialogRequest,
+                )
+            }
         }
     }
 }

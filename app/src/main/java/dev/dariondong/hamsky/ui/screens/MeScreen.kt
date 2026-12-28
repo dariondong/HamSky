@@ -1,8 +1,9 @@
 package dev.dariondong.hamsky.ui.screens
 
 import android.Manifest
-import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,6 +71,7 @@ import dev.dariondong.hamsky.data.NotifyScope
 import dev.dariondong.hamsky.data.SettingsStore
 import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.ui.UiState
+import dev.dariondong.hamsky.ui.components.ProfileAvatar
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
@@ -78,6 +80,7 @@ import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqBlueDeep
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqRed
+import dev.dariondong.hamsky.util.AvatarStore
 import dev.dariondong.hamsky.util.PermissionSnapshot
 import dev.dariondong.hamsky.util.dateTimeText
 import dev.dariondong.hamsky.util.fetchCurrentLocation
@@ -85,7 +88,9 @@ import dev.dariondong.hamsky.util.hasLocationPermission
 import dev.dariondong.hamsky.util.latLonToMaidenhead
 import dev.dariondong.hamsky.util.maidenheadToLatLon
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -97,11 +102,15 @@ fun MeScreen(
     onOpenExactAlarmSettings: () -> Unit,
     onSetNotifyEnabled: (Boolean) -> Unit,
     onSetNotifyAtStart: (Boolean) -> Unit,
+    onSetNotifyActivity: (Boolean) -> Unit,
+    onTestNotification: () -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onSetMinElevation: (Int) -> Unit,
     onSetNotifyScope: (NotifyScope) -> Unit,
     onUpdateCallsign: (String) -> Unit,
     onUpdateLocation: (String, Double, Double, Double, String) -> Unit,
+    onUpdateAvatar: (String) -> Unit,
+    onClearAvatar: () -> Unit,
     onSetAiConfig: (String, String, String) -> Unit,
     onClearAiBriefing: () -> Unit,
     requestOpenAiDialog: Boolean,
@@ -122,6 +131,25 @@ fun MeScreen(
         }
     }
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val avatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) { AvatarStore.saveFromUri(context, uri) }
+                if (path != null) {
+                    onUpdateAvatar(path)
+                } else {
+                    Toast.makeText(context, "头像读取失败，请换一张图片", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val pickAvatar: () -> Unit = {
+        avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
     val grid = latLonToMaidenhead(settings.observerLat, settings.observerLon)
 
     LazyColumn(
@@ -131,21 +159,7 @@ fun MeScreen(
     ) {
         item(key = "me-header") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("我的台站", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "呼号、位置、通知与数据源",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onRefresh, enabled = !ui.refreshing) {
-                    if (ui.refreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = QqBlue)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新数据", tint = QqBlue)
-                    }
-                }
+                Text("我的台站", style = MaterialTheme.typography.headlineMedium)
             }
         }
 
@@ -156,11 +170,13 @@ fun MeScreen(
                 favoriteCount = settings.favorites.size,
                 onEditCallsign = { showCallsign = true },
                 onEditLocation = { showLocation = true },
+                onPickAvatar = pickAvatar,
+                onClearAvatar = onClearAvatar,
             )
         }
 
         item(key = "me-reminder-title") {
-            SectionHeader(title = "提醒与推送")
+            SectionHeader(title = "实时提醒")
         }
 
         item(key = "me-reminders") {
@@ -200,6 +216,13 @@ fun MeScreen(
                     onClick = { showElevation = true },
                 )
                 CardDivider()
+                ToggleRow(
+                    title = "听况通知",
+                    subtitle = "关注的卫星出现新的听到报告时提醒",
+                    checked = settings.notifyActivity,
+                    onCheckedChange = onSetNotifyActivity,
+                )
+                CardDivider()
                 SettingRow(
                     title = "通知权限",
                     subtitle = "Android 系统级通知开关",
@@ -215,13 +238,13 @@ fun MeScreen(
                     valueColor = if (permissions.exactAlarmsAllowed) QqGreen else QqAmber,
                     onClick = onOpenExactAlarmSettings,
                 )
-                if (settings.favorites.isEmpty()) {
-                    CardDivider()
-                    InlineHint(
-                        text = "还没有关注卫星：进入任意卫星详情页点星标，或回到首页点「关注 3 颗活跃卫星」。",
-                        color = QqAmber,
-                    )
-                }
+                CardDivider()
+                SettingRow(
+                    title = "发送测试通知",
+                    value = "发送",
+                    valueColor = QqBlue,
+                    onClick = onTestNotification,
+                )
             }
         }
 
@@ -262,7 +285,7 @@ fun MeScreen(
                 SettingRow(
                     title = "AI 接口",
                     subtitle = if (settings.aiApiKey.isBlank()) {
-                        "支持 OpenAI 兼容接口（默认 DeepSeek）"
+                        "OpenAI 兼容接口"
                     } else {
                         settings.aiBaseUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
                     },
@@ -280,13 +303,6 @@ fun MeScreen(
                         onClick = onClearAiBriefing,
                     )
                 }
-                CardDivider()
-                Text(
-                    text = "AI 是可选项。点击研判时，应用会先联网刷新 CelesTrak、AMSAT 与 SatNOGS 的公开数据，再把位置、关注列表和公开听况发送到你配置的 AI 服务。Key 只保存在本机应用私有目录，不开启系统备份。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
             }
         }
 
@@ -298,7 +314,7 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "刷新公开数据",
-                    subtitle = if (ui.fromBundledSeed) "当前使用内置样本，尚未联网更新" else "轨道 6h / 活动 10min / 频率 7d 自动更新",
+                    subtitle = if (ui.fromBundledSeed) "当前为内置样本" else null,
                     value = if (ui.refreshing) "刷新中…" else "立即刷新",
                     valueColor = QqBlue,
                     onClick = onRefresh,
@@ -306,25 +322,21 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "轨道数据",
-                    subtitle = "CelesTrak GP（OMM）",
                     value = fetchTime(ui.gpFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "活动数据",
-                    subtitle = "AMSAT Satellite Status API",
                     value = fetchTime(ui.activityFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "频率数据",
-                    subtitle = "SatNOGS DB 发射机",
                     value = fetchTime(ui.txFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "星历时间",
-                    subtitle = "最新一组 OMM 的历元",
                     value = if (ui.orbitalEpochMs > 0) ui.orbitalEpochMs.dateTimeText() else "—",
                 )
             }
@@ -345,8 +357,8 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "数据来源",
-                    subtitle = "CelesTrak · AMSAT Satellite Status · SatNOGS DB",
-                    value = "CC BY 4.0 / CC BY-SA 4.0",
+                    subtitle = "CelesTrak · AMSAT · SatNOGS · Natural Earth",
+                    value = "公开数据",
                 )
                 CardDivider()
                 SettingRow(
@@ -354,13 +366,6 @@ fun MeScreen(
                     subtitle = "构建、问题反馈与更新",
                     value = "GitHub",
                     onClick = { uriHandler.openUri(BuildConfig.GITHUB_URL) },
-                )
-                CardDivider()
-                Text(
-                    text = "界面灵感来自 QQ 的蓝白配色、大圆角卡片与胶囊标签，不使用腾讯的任何商标、图标或素材。过境由本地 SGP4 推算，仅供通联规划，不用于安全关键用途。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
         }
@@ -461,22 +466,17 @@ private fun ProfileCard(
     favoriteCount: Int,
     onEditCallsign: () -> Unit,
     onEditLocation: () -> Unit,
+    onPickAvatar: () -> Unit,
+    onClearAvatar: () -> Unit,
 ) {
     SoftCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(QqBlue, QqBlueDeep))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = settings.callsign.take(2).uppercase().ifBlank { "AM" },
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
+            ProfileAvatar(
+                avatarPath = settings.avatarPath,
+                callsign = settings.callsign,
+                size = 58.dp,
+                modifier = Modifier.clickable { onPickAvatar() },
+            )
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -493,7 +493,6 @@ private fun ProfileCard(
                 Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QqTag(grid, QqBlue)
-                    QqTag("LOCAL", QqBlue)
                     QqTag("关注 $favoriteCount", QqGreen)
                 }
             }
@@ -501,14 +500,16 @@ private fun ProfileCard(
                 Icon(Icons.Default.Edit, contentDescription = "编辑呼号", tint = QqBlue)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "过境与通知都以这个台站为观测点",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onPickAvatar) { Text("更换头像") }
+            if (settings.avatarPath.isNotBlank()) {
+                TextButton(onClick = onClearAvatar) { Text("恢复默认") }
+            }
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onEditLocation) { Text("修改位置") }
         }
     }

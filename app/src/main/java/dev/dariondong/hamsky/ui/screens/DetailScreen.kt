@@ -2,9 +2,11 @@ package dev.dariondong.hamsky.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
@@ -35,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +55,9 @@ import dev.dariondong.hamsky.ui.components.PassCard
 import dev.dariondong.hamsky.ui.components.PolarPlot
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
+import dev.dariondong.hamsky.ui.components.QqStarButton
 import dev.dariondong.hamsky.ui.components.SatelliteBadge
+import dev.dariondong.hamsky.ui.components.SatelliteMapView
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.rememberNow
@@ -64,6 +70,7 @@ import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.dopplerShiftHz
 import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.formatFrequencyNarrow
+import dev.dariondong.hamsky.util.latLonToMaidenhead
 import dev.dariondong.hamsky.util.remainingText
 import dev.dariondong.hamsky.util.reportStatusLabel
 import dev.dariondong.hamsky.util.relativeText
@@ -75,6 +82,7 @@ fun DetailScreen(
     ui: UiState,
     onBack: () -> Unit,
     onToggleFavorite: (Int) -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sat = ui.selectedSatellite
@@ -107,13 +115,11 @@ fun DetailScreen(
             )
             if (sat != null) {
                 val isFavorite = sat.noradId in settings.favorites
-                IconButton(onClick = { onToggleFavorite(sat.noradId) }) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = if (isFavorite) "取消关注" else "关注",
-                        tint = if (isFavorite) QqBlue else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    )
-                }
+                QqStarButton(
+                    isFavorite = isFavorite,
+                    onClick = { onToggleFavorite(sat.noradId) },
+                    iconSize = 24.dp,
+                )
             }
         }
 
@@ -132,9 +138,10 @@ fun DetailScreen(
         val passesForSat = remember(ui.passes, sat.noradId, now) {
             ui.passes.filter { it.noradId == sat.noradId && it.losMs > now }.sortedBy { it.aosMs }
         }
-        val recentReports = remember(ui.reports, sat.noradId) {
-            ui.reports.filter { it.noradId == sat.noradId }.take(6)
+        val satelliteReports = remember(ui.reports, sat.noradId) {
+            ui.reports.filter { it.noradId == sat.noradId }
         }
+        val recentReports = remember(satelliteReports) { satelliteReports.take(6) }
         val favorite = sat.noradId in settings.favorites
 
         LazyColumn(
@@ -151,6 +158,19 @@ fun DetailScreen(
                     sat = sat,
                     passes = passesForSat,
                     settings = settings,
+                )
+            }
+
+            item(key = "detail-map-title") {
+                SectionHeader("地面轨迹", trailing = "展开地图", onTrailingClick = onOpenMap)
+            }
+
+            item(key = "detail-map") {
+                MapPreviewCard(
+                    sat = sat,
+                    reports = satelliteReports,
+                    settings = settings,
+                    onOpenMap = onOpenMap,
                 )
             }
 
@@ -199,14 +219,6 @@ fun DetailScreen(
 
             item(key = "detail-activity") {
                 ActivityCard(sat = sat, reports = recentReports, now = now)
-            }
-
-            item(key = "detail-credit") {
-                Text(
-                    text = "轨道：CelesTrak GP · 频率：SatNOGS DB · 听况：AMSAT Satellite Status。过境由本地 SGP4 推算，仅供规划。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -264,7 +276,7 @@ private fun DetailHero(sat: SatInfo) {
                 onClick = { runCatching { uriHandler.openUri(sat.website!!) } },
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             ) {
-                Text("AMSAT 卫星页面  ›", style = MaterialTheme.typography.labelMedium)
+                Text("更多卫星资料  ›", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -348,11 +360,6 @@ private fun LiveSkyCard(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "本地计算 · 频率为下行参考值，实际通联请按模式与多普勒微调",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-        )
     }
 }
 
@@ -384,13 +391,44 @@ private fun MetricRow(
 }
 
 @Composable
+private fun MapPreviewCard(
+    sat: SatInfo,
+    reports: List<ReportInfo>,
+    settings: dev.dariondong.hamsky.data.UserSettings,
+    onOpenMap: () -> Unit,
+) {
+    val observerGrid = latLonToMaidenhead(settings.observerLat, settings.observerLon)
+    SoftCard(contentPadding = PaddingValues(8.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onOpenMap() },
+        ) {
+            SatelliteMapView(
+                sat = sat,
+                observerLat = settings.observerLat,
+                observerLon = settings.observerLon,
+                observerGrid = observerGrid,
+                reports = reports,
+                modifier = Modifier.fillMaxSize(),
+                interactive = false,
+                fillViewport = false,
+                showLabels = false,
+            )
+        }
+    }
+}
+
+@Composable
 private fun TransmitterCard(sat: SatInfo) {
     val uriHandler = LocalUriHandler.current
     val shown = sat.transmitters.take(8)
     SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         if (shown.isEmpty()) {
             Text(
-                text = "SatNOGS DB 暂无这颗卫星的活跃发射机记录。可以在 SatNOGS 或 AMSAT 页面查看最新频率。",
+                text = "暂无这颗卫星的发射机频率数据。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp),
@@ -440,7 +478,7 @@ private fun TransmitterCard(sat: SatInfo) {
             if (sat.transmitters.size > shown.size) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
-                    text = "另有 ${sat.transmitters.size - shown.size} 个发射机，完整列表见 SatNOGS DB。",
+                    text = "另有 ${sat.transmitters.size - shown.size} 个发射机。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 10.dp),
@@ -481,7 +519,7 @@ private fun ActivityCard(
                         sat.latestCallsign?.let { append("$it · ") }
                         sat.latestGrid?.let { append("$it · ") }
                         sat.latestReportMs?.let { append("${it.relativeText(now)}") }
-                    }.ifBlank { "等待 AMSAT 社区报告" },
+                    }.ifBlank { "暂无公开听况" },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

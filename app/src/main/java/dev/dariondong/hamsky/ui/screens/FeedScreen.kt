@@ -1,5 +1,13 @@
 package dev.dariondong.hamsky.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -30,8 +37,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,14 +49,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dariondong.hamsky.ai.LocalBriefing
 import dev.dariondong.hamsky.data.DataSnapshot
 import dev.dariondong.hamsky.data.ReportInfo
+import dev.dariondong.hamsky.data.RssItem
+import dev.dariondong.hamsky.ui.NewsState
 import dev.dariondong.hamsky.ui.UiState
 import dev.dariondong.hamsky.ui.components.EmptyState
+import dev.dariondong.hamsky.ui.components.ErrorBanner
+import dev.dariondong.hamsky.ui.components.MarkdownText
 import dev.dariondong.hamsky.ui.components.QqChoiceChip
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
@@ -59,7 +73,12 @@ import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.relativeText
-import kotlin.math.absoluteValue
+import java.time.LocalTime
+
+private enum class FeedSection(val label: String) {
+    REPORTS("实时听况"),
+    NEWS("RSS 订阅"),
+}
 
 private enum class FeedFilter(val label: String, val status: String?) {
     ALL("全部", null),
@@ -72,18 +91,118 @@ private enum class FeedFilter(val label: String, val status: String?) {
 @Composable
 fun FeedScreen(
     ui: UiState,
+    news: NewsState,
     onAskAi: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
-    onRefresh: () -> Unit,
+    onRefreshReports: () -> Unit,
+    onRefreshNews: (Boolean) -> Unit,
+    onTranslateNews: (RssItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var section by remember { mutableStateOf(FeedSection.REPORTS) }
     val now by rememberNow(intervalMs = 30_000L)
-    var filter by remember { androidx.compose.runtime.mutableStateOf(FeedFilter.ALL) }
+    val reportsLoading = section == FeedSection.REPORTS && ui.refreshing
+    val newsLoading = section == FeedSection.NEWS && news.loading
+
+    LaunchedEffect(section) {
+        if (section == FeedSection.NEWS) onRefreshNews(false)
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "电波动态",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    if (section == FeedSection.NEWS) onRefreshNews(true) else onRefreshReports()
+                },
+                enabled = !reportsLoading && !newsLoading,
+            ) {
+                if (reportsLoading || newsLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(19.dp),
+                        strokeWidth = 2.dp,
+                        color = QqBlue,
+                    )
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", tint = QqBlue)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QqChoiceChip(
+                text = FeedSection.REPORTS.label,
+                selected = section == FeedSection.REPORTS,
+                onClick = { section = FeedSection.REPORTS },
+            )
+            QqChoiceChip(
+                text = FeedSection.NEWS.label,
+                selected = section == FeedSection.NEWS,
+                onClick = { section = FeedSection.NEWS },
+            )
+        }
+
+        AnimatedContent(
+            targetState = section,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (
+                    fadeIn(tween(220)) + slideInHorizontally(tween(240)) { if (forward) it / 7 else -it / 7 }
+                    ) togetherWith (
+                    fadeOut(tween(150)) + slideOutHorizontally(tween(200)) { if (forward) -it / 7 else it / 7 }
+                    )
+            },
+            label = "feed-section",
+        ) { target ->
+            when (target) {
+                FeedSection.REPORTS -> ReportsPage(
+                    ui = ui,
+                    nowMs = now,
+                    onAskAi = onAskAi,
+                    onOpenAiSettings = onOpenAiSettings,
+                    onOpenSatellite = onOpenSatellite,
+                )
+                FeedSection.NEWS -> NewsPage(
+                    ui = ui,
+                    news = news,
+                    nowMs = now,
+                    onOpenAiSettings = onOpenAiSettings,
+                    onRefreshNews = onRefreshNews,
+                    onTranslateNews = onTranslateNews,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportsPage(
+    ui: UiState,
+    nowMs: Long,
+    onAskAi: () -> Unit,
+    onOpenAiSettings: () -> Unit,
+    onOpenSatellite: (Int) -> Unit,
+) {
+    var filter by remember { mutableStateOf(FeedFilter.ALL) }
     val reports = remember(ui.reports, filter) {
         if (filter.status == null) ui.reports else ui.reports.filter { it.status == filter.status }
     }
-    val localBriefing = remember(ui.satellites, ui.summaries, ui.passes, ui.settings, now) {
+    val localBriefing = remember(ui.satellites, ui.summaries, ui.passes, ui.settings, nowMs) {
         LocalBriefing.build(
             snapshot = DataSnapshot(
                 satellites = ui.satellites,
@@ -96,38 +215,16 @@ fun FeedScreen(
             ),
             passes = ui.passes,
             settings = ui.settings,
-            nowMs = now,
+            nowMs = nowMs,
         )
     }
     val satIds = remember(ui.satellites) { ui.satellites.map { it.noradId }.toSet() }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "feed-header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("电波动态", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        text = "AMSAT 实时听况 · SatNOGS 频率 · CelesTrak 星历",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = onRefresh, enabled = !ui.refreshing) {
-                    if (ui.refreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = QqBlue)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新动态", tint = QqBlue)
-                    }
-                }
-            }
-        }
-
         item(key = "feed-ai") {
             AiCard(
                 ui = ui,
@@ -160,26 +257,229 @@ fun FeedScreen(
             item(key = "feed-empty") {
                 EmptyState(
                     title = "暂无公开听况",
-                    message = "AMSAT Satellite Status 过去 24 小时没有符合条件的报告；可以稍后刷新。",
+                    message = "过去 24 小时暂无符合条件的报告，稍后刷新试试。",
                 )
             }
         } else {
             items(reports, key = { "report-${it.id}" }) { report ->
                 ReportCard(
                     report = report,
-                    now = now,
+                    now = nowMs,
                     onClick = report.noradId?.takeIf { it in satIds }?.let { onOpenSatellite },
                 )
             }
         }
+    }
+}
 
-        item(key = "feed-credit") {
+@Composable
+private fun NewsPage(
+    ui: UiState,
+    news: NewsState,
+    nowMs: Long,
+    onOpenAiSettings: () -> Unit,
+    onRefreshNews: (Boolean) -> Unit,
+    onTranslateNews: (RssItem) -> Unit,
+) {
+    var sourceFilter by remember { mutableStateOf<String?>(null) }
+    val sources = remember(news.items) {
+        news.items.map { it.sourceId to it.sourceName }.distinctBy { it.first }
+    }
+    val filtered = remember(news.items, sourceFilter) {
+        if (sourceFilter == null) news.items else news.items.filter { it.sourceId == sourceFilter }
+    }
+    LaunchedEffect(sources) {
+        if (sourceFilter != null && sources.none { it.first == sourceFilter }) sourceFilter = null
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (sources.isNotEmpty()) {
+            item(key = "news-sources") {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    QqChoiceChip(
+                        text = "全部",
+                        selected = sourceFilter == null,
+                        onClick = { sourceFilter = null },
+                    )
+                    sources.forEach { (id, name) ->
+                        QqChoiceChip(
+                            text = name,
+                            selected = sourceFilter == id,
+                            onClick = { sourceFilter = id },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (news.loading && news.items.isEmpty()) {
+            item(key = "news-loading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = QqBlue,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "正在加载订阅…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (!news.error.isNullOrBlank()) {
+            item(key = "news-error") {
+                ErrorBanner(
+                    message = news.error.orEmpty(),
+                    onRetry = { onRefreshNews(true) },
+                )
+            }
+        }
+
+        if (!news.loading && news.items.isEmpty() && news.error.isNullOrBlank()) {
+            item(key = "news-empty") {
+                EmptyState(
+                    title = "暂无资讯",
+                    message = "订阅源暂时没有返回内容，稍后刷新。",
+                )
+            }
+        }
+
+        if (filtered.isEmpty() && news.items.isNotEmpty()) {
+            item(key = "news-filter-empty") {
+                EmptyState(
+                    title = "该订阅源暂无内容",
+                    message = "切换其他来源或刷新后重试。",
+                )
+            }
+        }
+
+        items(filtered, key = { "rss-${it.id}" }) { item ->
+            NewsCard(
+                item = item,
+                nowMs = nowMs,
+                translated = news.translations[item.id],
+                translating = item.id in news.translatingIds,
+                error = news.translationErrors[item.id],
+                hasAiKey = ui.settings.aiApiKey.isNotBlank(),
+                onOpenAiSettings = onOpenAiSettings,
+                onTranslate = { onTranslateNews(item) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewsCard(
+    item: RssItem,
+    nowMs: Long,
+    translated: dev.dariondong.hamsky.data.RssTranslation?,
+    translating: Boolean,
+    error: String?,
+    hasAiKey: Boolean,
+    onOpenAiSettings: () -> Unit,
+    onTranslate: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    SoftCard(
+        modifier = Modifier.animateContentSize(),
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            QqTag(item.sourceName, QqBlue)
+            Spacer(Modifier.width(8.dp))
+            if (item.publishedMs > 0) {
+                Text(
+                    text = item.publishedMs.relativeText(nowMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = translated?.title ?: item.title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (translated != null && translated.title != item.title) {
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "公开数据：AMSAT Satellite Status（CC BY 4.0）· SatNOGS DB（CC BY-SA 4.0）· CelesTrak。AI 研判由你配置的模型生成，可能出错。",
+                text = item.title,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+        val summary = translated?.summary?.ifBlank { item.summary } ?: item.summary
+        if (summary.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (error != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = error,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (translated != null) {
+                QqTag("AI 译文", QqBlue)
+            }
+            Spacer(Modifier.weight(1f))
+            if (item.link.isNotBlank()) {
+                TextButton(onClick = { runCatching { uriHandler.openUri(item.link) } }) {
+                    Text("原文 ↗", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            TextButton(
+                onClick = { if (hasAiKey) onTranslate() else onOpenAiSettings() },
+                enabled = !translating,
+            ) {
+                if (translating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        strokeWidth = 2.dp,
+                        color = QqBlue,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text("翻译中", style = MaterialTheme.typography.labelMedium)
+                } else {
+                    Text(
+                        text = if (translated == null) "AI 翻译" else "重新翻译",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
         }
     }
 }
@@ -193,6 +493,9 @@ private fun AiCard(
 ) {
     val settings = ui.settings
     val hasKey = settings.aiApiKey.isNotBlank()
+    val hasBriefing = settings.aiBriefing.isNotBlank()
+    val title = if (hasBriefing) "AI 研判" else "守听简报"
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -200,7 +503,9 @@ private fun AiCard(
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .animateContentSize()
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -214,17 +519,10 @@ private fun AiCard(
                     Text("✦", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("AI 联网研判", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "先抓取 CelesTrak / AMSAT / SatNOGS，再交给你的模型",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                    )
-                }
-                QqTag(
-                    text = if (hasKey) "已配置" else "本地速览",
-                    color = if (hasKey) QqGreen else QqBlue,
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -236,31 +534,14 @@ private fun AiCard(
                         color = QqBlue,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        "正在读取最新数据并生成研判…",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text("正在生成…", style = MaterialTheme.typography.bodySmall)
                 }
             } else {
-                val text = settings.aiBriefing.ifBlank { localBriefing }
                 SelectionContainer {
-                    Text(
-                        text = text,
+                    MarkdownText(
+                        text = settings.aiBriefing.ifBlank { localBriefing },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                if (settings.aiBriefing.isNotBlank()) {
-                    Text(
-                        text = "AI 研判 · ${settings.aiBriefingAtMs.clockText()} 本地保存",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
-                    )
-                } else {
-                    Text(
-                        text = "本地速览 · 配置 AI 后可生成更详细的守听建议",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
                     )
                 }
             }
@@ -280,7 +561,7 @@ private fun AiCard(
                         enabled = !ui.aiLoading,
                         shape = CircleShape,
                     ) {
-                        Text(if (settings.aiBriefing.isBlank()) "联网研判" else "重新研判")
+                        Text(if (hasBriefing) "重新研判" else "联网研判")
                     }
                     OutlinedButton(
                         onClick = onOpenAiSettings,
@@ -297,16 +578,6 @@ private fun AiCard(
                     }
                 }
             }
-
-            Text(
-                text = if (hasKey) {
-                    "点击后会先刷新公开数据，再把位置、关注列表与公开听况发送给你配置的 AI 服务。Key 只保存在本机。"
-                } else {
-                    "支持 OpenAI 兼容接口（默认 DeepSeek）。Key 只保存在本机应用私有目录，不内置任何密钥。"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-            )
         }
     }
 }
@@ -319,7 +590,7 @@ private fun ReportCard(
 ) {
     val avatarColors = remember(report.callsign) {
         val palettes = listOf(listOf(QqBlue, QqBlueDeep), listOf(QqBlueDeep, QqViolet))
-        val index = report.callsign.hashCode().absoluteValue % palettes.size
+        val index = (report.callsign.hashCode() and 0x7FFFFFFF) % palettes.size
         palettes[index]
     }
     val noradId = report.noradId
@@ -343,7 +614,7 @@ private fun ReportCard(
                 Text(
                     text = report.callsign.take(2).uppercase().ifBlank { "AM" },
                     color = Color.White,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
             Spacer(Modifier.width(11.dp))

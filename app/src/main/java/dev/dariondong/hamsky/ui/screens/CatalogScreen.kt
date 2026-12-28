@@ -53,8 +53,9 @@ import dev.dariondong.hamsky.ui.theme.QqBlue
 
 private enum class CatalogFilter(val label: String) {
     ALL("全部"),
-    ACTIVE("活跃"),
-    FOLLOWING("关注"),
+    FAVORITES("已关注"),
+    WITH_FREQ("有频率库"),
+    RECENT_HEARD("近期听到"),
 }
 
 @Composable
@@ -77,8 +78,9 @@ fun CatalogScreen(
             .filter { sat ->
                 when (filter) {
                     CatalogFilter.ALL -> true
-                    CatalogFilter.ACTIVE -> sat.isActive
-                    CatalogFilter.FOLLOWING -> sat.noradId in settings.favorites
+                    CatalogFilter.FAVORITES -> sat.noradId in settings.favorites
+                    CatalogFilter.WITH_FREQ -> sat.transmitters.isNotEmpty()
+                    CatalogFilter.RECENT_HEARD -> sat.recentHeardCount > 0
                 }
             }
             .filter { sat -> search.isEmpty() || sat.searchText.contains(search) }
@@ -144,7 +146,7 @@ fun CatalogScreen(
                             Box(Modifier.weight(1f)) {
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "搜索卫星、频率、NORAD",
+                                        text = "搜索名称、别名、频率或 NORAD",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -177,7 +179,7 @@ fun CatalogScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("卫星目录", style = MaterialTheme.typography.headlineMedium)
+                Text("卫星库", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "${filtered.size} 颗",
@@ -191,7 +193,11 @@ fun CatalogScreen(
             ) {
                 CatalogFilter.entries.forEach { option ->
                     QqChoiceChip(
-                        text = option.label,
+                        text = if (option == CatalogFilter.ALL) {
+                            "全部 (${ui.satellites.size})"
+                        } else {
+                            option.label
+                        },
                         selected = filter == option,
                         onClick = { filter = option },
                     )
@@ -209,14 +215,15 @@ fun CatalogScreen(
                     EmptyState(
                         title = when {
                             query.isNotBlank() -> "没有找到匹配的卫星"
-                            filter == CatalogFilter.FOLLOWING -> "还没有关注卫星"
-                            filter == CatalogFilter.ACTIVE -> "当前没有活跃卫星"
+                            filter == CatalogFilter.FAVORITES -> "还没有关注卫星"
+                            filter == CatalogFilter.WITH_FREQ -> "还没有频率数据"
+                            filter == CatalogFilter.RECENT_HEARD -> "暂无近期听到的卫星"
                             else -> "没有卫星数据"
                         },
                         message = when {
                             query.isNotBlank() -> "试试卫星简称、NORAD 编号或频率，例如 AO-91、435。"
-                            filter == CatalogFilter.FOLLOWING -> "点卫星行右侧的星标即可关注，过境前会收到提醒。"
-                            else -> "联网刷新一次，或检查数据源连通性。"
+                            filter == CatalogFilter.FAVORITES -> "点卫星行右上角的星标即可关注，过境前会收到提醒。"
+                            else -> "稍后刷新，或检查网络。"
                         },
                     )
                 }

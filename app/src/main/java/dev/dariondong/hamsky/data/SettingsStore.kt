@@ -41,9 +41,11 @@ class SettingsStore(context: Context) {
         minElevation = prefs.getInt(KEY_MIN_ELEVATION, 10),
         notifyEnabled = prefs.getBoolean(KEY_NOTIFY_ENABLED, true),
         notifyAtStart = prefs.getBoolean(KEY_NOTIFY_AT_START, true),
+        notifyActivity = prefs.getBoolean(KEY_NOTIFY_ACTIVITY, true),
         notifyScope = runCatching {
             NotifyScope.valueOf(prefs.getString(KEY_NOTIFY_SCOPE, NotifyScope.FOLLOWED.name) ?: "FOLLOWED")
         }.getOrDefault(NotifyScope.FOLLOWED),
+        avatarPath = prefs.getString(KEY_AVATAR_PATH, "") ?: "",
         aiBaseUrl = prefs.getString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL) ?: DEFAULT_AI_BASE_URL,
         aiModel = prefs.getString(KEY_AI_MODEL, DEFAULT_AI_MODEL) ?: DEFAULT_AI_MODEL,
         aiApiKey = prefs.getString(KEY_AI_API_KEY, "") ?: "",
@@ -83,6 +85,14 @@ class SettingsStore(context: Context) {
 
     fun setNotifyAtStart(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_NOTIFY_AT_START, enabled).apply()
+    }
+
+    fun setNotifyActivity(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTIFY_ACTIVITY, enabled).apply()
+    }
+
+    fun setAvatarPath(path: String) {
+        prefs.edit().putString(KEY_AVATAR_PATH, path).apply()
     }
 
     fun setNotifyScope(scope: NotifyScope) {
@@ -137,7 +147,9 @@ class SettingsStore(context: Context) {
         private const val KEY_MIN_ELEVATION = "min_elevation"
         private const val KEY_NOTIFY_ENABLED = "notify_enabled"
         private const val KEY_NOTIFY_AT_START = "notify_at_start"
+        private const val KEY_NOTIFY_ACTIVITY = "notify_activity"
         private const val KEY_NOTIFY_SCOPE = "notify_scope"
+        private const val KEY_AVATAR_PATH = "avatar_path"
         private const val KEY_AI_BASE_URL = "ai_base_url"
         private const val KEY_AI_MODEL = "ai_model"
         private const val KEY_AI_API_KEY = "ai_api_key"

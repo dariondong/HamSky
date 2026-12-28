@@ -8,6 +8,8 @@ import dev.dariondong.hamsky.data.NotifyScope
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.RefreshResult
 import dev.dariondong.hamsky.data.ReportInfo
+import dev.dariondong.hamsky.data.RssItem
+import dev.dariondong.hamsky.data.RssTranslation
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.data.SummaryInfo
 import dev.dariondong.hamsky.data.UserSettings
@@ -46,6 +48,7 @@ data class UiState(
     val tab: AppTab = AppTab.HOME,
     val selectedNorad: Int? = null,
     val catalogOpen: Boolean = false,
+    val mapOpen: Boolean = false,
     val aiDialogRequested: Boolean = false,
     val aiLoading: Boolean = false,
     val aiError: String? = null,
@@ -72,12 +75,28 @@ private data class NavState(
     val tab: AppTab = AppTab.HOME,
     val selectedNorad: Int? = null,
     val catalogOpen: Boolean = false,
+    val mapOpen: Boolean = false,
     val aiDialogRequested: Boolean = false,
 )
 
 private data class AiUiState(
     val loading: Boolean = false,
     val error: String? = null,
+)
+
+data class NewsState(
+    val items: List<RssItem> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val lastUpdatedMs: Long = 0L,
+    val translations: Map<String, RssTranslation> = emptyMap(),
+    val translatingIds: Set<String> = emptySet(),
+    val translationErrors: Map<String, String> = emptyMap(),
+)
+
+private data class NewsUiState(
+    val translatingIds: Set<String> = emptySet(),
+    val translationErrors: Map<String, String> = emptyMap(),
 )
 
 private data class PassInput(
@@ -91,11 +110,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val graph = (application as HamSkyApp).graph
     private val settingsStore = graph.settingsStore
     private val repository = graph.repository
+    private val rssRepository = graph.rssRepository
 
     private val _passes = MutableStateFlow<List<PassWindow>>(emptyList())
     private val _status = MutableStateFlow(StatusState())
     private val _nav = MutableStateFlow(NavState())
     private val _ai = MutableStateFlow(AiUiState())
+    private val _newsUi = MutableStateFlow(NewsUiState())
     private var refreshJob: Job? = null
 
     private val navAndAi = combine(_nav, _ai) { nav, ai -> nav to ai }
@@ -122,6 +143,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             tab = nav.tab,
             selectedNorad = nav.selectedNorad,
             catalogOpen = nav.catalogOpen,
+            mapOpen = nav.mapOpen,
             aiDialogRequested = nav.aiDialogRequested,
             aiLoading = ai.loading,
             aiError = ai.error,
@@ -134,10 +156,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
 
+    val newsState: StateFlow<NewsState> = combine(
+        rssRepository.snapshot,
+        rssRepository.translations,
+        _newsUi,
+    ) { snapshot, translations, ui ->
+        NewsState(
+            items = snapshot.items,
+            loading = snapshot.loading,
+            error = snapshot.error,
+            lastUpdatedMs = snapshot.lastUpdatedMs,
+            translations = translations,
+            translatingIds = ui.translatingIds,
+            translationErrors = ui.translationErrors,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, NewsState())
+
     init {
         viewModelScope.launch {
             runCatching { repository.initialize() }
                 .onFailure { postMessage("载入数据失败：${it.message ?: "未知错误"}") }
+            runCatching { rssRepository.initialize() }
             _status.update { it.copy(ready = true) }
             launchRefresh(force = false, announce = false)
         }
@@ -230,6 +269,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _nav.update { it.copy(tab = tab) }
     }
 
+    /** Open a tab from a system notification, dismissing any overlay. */
+    fun openTab(tab: AppTab) {
+        _nav.update { it.copy(tab = tab, selectedNorad = null, catalogOpen = false, mapOpen = false) }
+    }
+
     fun openCatalog() {
         _nav.update { it.copy(catalogOpen = true) }
     }
@@ -239,11 +283,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openSatellite(noradId: Int) {
-        _nav.update { it.copy(selectedNorad = noradId) }
+        _nav.update { it.copy(selectedNorad = noradId, mapOpen = false) }
     }
 
     fun closeSatellite() {
-        _nav.update { it.copy(selectedNorad = null) }
+        _nav.update { it.copy(selectedNorad = null, mapOpen = false) }
+    }
+
+    fun openMap() {
+        _nav.update { it.copy(mapOpen = true) }
+    }
+
+    fun closeMap() {
+        _nav.update { it.copy(mapOpen = false) }
     }
 
     fun openAiSettings() {
@@ -313,6 +365,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNotifyAtStart(enabled: Boolean) {
         settingsStore.setNotifyAtStart(enabled)
         rescheduleAlarms()
+    }
+
+    fun setNotifyActivity(enabled: Boolean) {
+        settingsStore.setNotifyActivity(enabled)
+        postMessage(if (enabled) "听况提醒已开启" else "听况提醒已关闭")
+    }
+
+    fun updateAvatar(path: String) {
+        settingsStore.setAvatarPath(path)
+        postMessage("头像已更换")
+    }
+
+    fun clearAvatar() {
+        val previous = settingsStore.settings.value.avatarPath
+        settingsStore.setAvatarPath("")
+        if (previous.isNotBlank()) runCatching { java.io.File(previous).delete() }
+        postMessage("已恢复默认头像")
+    }
+
+    fun flash(message: String) {
+        postMessage(message)
+    }
+
+    // -----------------------------------------------------------------------
+    // RSS subscriptions and AI translation
+    // -----------------------------------------------------------------------
+
+    fun refreshNews(force: Boolean = false) {
+        viewModelScope.launch {
+            runCatching { rssRepository.refresh(force) }
+                .onFailure { postMessage("资讯更新失败：${it.message ?: "网络错误"}") }
+        }
+    }
+
+    fun translateNewsItem(item: RssItem) {
+        if (item.id in _newsUi.value.translatingIds) return
+        val settings = settingsStore.settings.value
+        if (settings.aiApiKey.isBlank()) {
+            _newsUi.update {
+                it.copy(translationErrors = it.translationErrors + (item.id to "请先配置 AI 服务"))
+            }
+            return
+        }
+        viewModelScope.launch {
+            _newsUi.update {
+                it.copy(
+                    translatingIds = it.translatingIds + item.id,
+                    translationErrors = it.translationErrors - item.id,
+                )
+            }
+            val result = runCatching {
+                graph.aiClient.translateNews(settings, item.title, item.summary)
+            }
+            result.onSuccess { translation ->
+                rssRepository.setTranslation(item.id, translation)
+            }.onFailure { error ->
+                _newsUi.update {
+                    it.copy(translationErrors = it.translationErrors + (item.id to (error.message ?: "翻译失败")))
+                }
+            }
+            _newsUi.update { it.copy(translatingIds = it.translatingIds - item.id) }
+        }
     }
 
     fun setNotifyScope(scope: NotifyScope) {

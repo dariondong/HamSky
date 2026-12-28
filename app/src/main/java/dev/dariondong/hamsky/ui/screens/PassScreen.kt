@@ -155,28 +155,12 @@ fun PassScreen(
             }
         }
 
-        if (ui.fromBundledSeed && !ui.refreshing) {
-            item(key = "pass-seed") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Text(
-                        text = "当前为内置星历；联网刷新后过境时刻会更准确。",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
         if (filtered.isEmpty()) {
             item(key = "pass-empty") {
                 EmptyState(
                     title = if (!ui.passesReady) "正在计算过境" else "没有符合条件的过境",
                     message = when {
-                        !ui.passesReady -> "SGP4 正在为 ${ui.satellites.size} 颗卫星推算未来 48 小时。"
+                        !ui.passesReady -> "正在计算未来 48 小时的过境。"
                         dateFilter != DateFilter.ALL -> "换一个日期，或降低最低仰角再试试。"
                         onlyFollowing && ui.settings.favorites.isEmpty() -> "还没有关注卫星，在详情页点星标即可。"
                         else -> "当前筛选条件下暂时没有可见过境。"
@@ -217,14 +201,6 @@ fun PassScreen(
                     )
                 }
             }
-        }
-
-        item(key = "pass-footnote") {
-            Text(
-                text = "过境由本地 SGP4 推算，时刻与仰角为规划值；实际通联请以卫星信标和当地条件为准。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

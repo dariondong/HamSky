@@ -3,4 +3,6 @@
     <string name="app_name">HamSky</string>
     <string name="channel_pass_name">过境提醒</string>
     <string name="channel_pass_description">关注卫星过境前和开始时的系统通知</string>
+    <string name="channel_activity_name">听况提醒</string>
+    <string name="channel_activity_description">关注的卫星出现新的听到报告时通知</string>
 </resources>

@@ -1,5 +1,16 @@
 package dev.dariondong.hamsky.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +64,7 @@ import dev.dariondong.hamsky.ui.UiState
 import dev.dariondong.hamsky.ui.components.ActivityChip
 import dev.dariondong.hamsky.ui.components.EmptyState
 import dev.dariondong.hamsky.ui.components.PassCard
+import dev.dariondong.hamsky.ui.components.ProfileAvatar
 import dev.dariondong.hamsky.ui.components.QqChoiceChip
 import dev.dariondong.hamsky.ui.components.SatelliteRow
 import dev.dariondong.hamsky.ui.components.SectionHeader
@@ -71,7 +83,7 @@ import dev.dariondong.hamsky.util.remainingText
 import java.time.LocalTime
 
 private enum class HomeFilter(val label: String) {
-    ACTIVE("活跃"),
+    RECENT("近期听到"),
     ALL("全部"),
     FOLLOWING("关注"),
 }
@@ -84,7 +96,6 @@ fun HomeScreen(
     onOpenSatellite: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
     onFollowPopular: () -> Unit,
-    onRefresh: () -> Unit,
     onOpenPassTab: () -> Unit,
     onOpenMe: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
@@ -92,7 +103,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow(intervalMs = 30_000L)
-    var filter by remember { mutableStateOf(HomeFilter.ACTIVE) }
+    var filter by remember { mutableStateOf(HomeFilter.RECENT) }
     val settings = ui.settings
 
     val nextPassByNorad = remember(ui.passes, now) {
@@ -106,7 +117,7 @@ fun HomeScreen(
     }
     val filtered = remember(ui.satellites, settings.favorites, filter) {
         when (filter) {
-            HomeFilter.ACTIVE -> ui.satellites.filter { it.isActive }
+            HomeFilter.RECENT -> ui.satellites.filter { it.recentHeardCount > 0 }
             HomeFilter.ALL -> ui.satellites
             HomeFilter.FOLLOWING -> ui.satellites.filter { it.noradId in settings.favorites }
         }
@@ -120,9 +131,7 @@ fun HomeScreen(
         item(key = "header") {
             HomeHeader(
                 ui = ui,
-                now = now,
                 onOpenCatalog = onOpenCatalog,
-                onRefresh = onRefresh,
                 onOpenMe = onOpenMe,
             )
         }
@@ -166,28 +175,21 @@ fun HomeScreen(
         }
 
         item(key = "setup") {
-            SetupCallout(
-                settings = settings,
-                permissions = permissions,
-                onFollowPopular = onFollowPopular,
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                onOpenExactAlarmSettings = onOpenExactAlarmSettings,
-            )
-        }
-
-        if (ui.fromBundledSeed && !ui.refreshing) {
-            item(key = "seed-note") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Text(
-                        text = "当前使用内置星历，联网刷新后过境预测会更准确。",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            val showSetup = settings.favorites.isEmpty() ||
+                !permissions.notificationsEnabled ||
+                !permissions.exactAlarmsAllowed
+            AnimatedVisibility(
+                visible = showSetup,
+                enter = expandVertically(tween(240)) + fadeIn(tween(240)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(160)),
+            ) {
+                SetupCallout(
+                    settings = settings,
+                    permissions = permissions,
+                    onFollowPopular = onFollowPopular,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onOpenExactAlarmSettings = onOpenExactAlarmSettings,
+                )
             }
         }
 
@@ -258,13 +260,13 @@ fun HomeScreen(
                 EmptyState(
                     title = when (filter) {
                         HomeFilter.FOLLOWING -> "还没有关注卫星"
-                        HomeFilter.ACTIVE -> "暂时没有活跃卫星"
+                        HomeFilter.RECENT -> "暂时没有新的听况"
                         HomeFilter.ALL -> "没有卫星数据"
                     },
                     message = when (filter) {
                         HomeFilter.FOLLOWING -> "在卫星详情页点星标，或关注活跃卫星，过境前会收到系统通知。"
-                        HomeFilter.ACTIVE -> "最近 24 小时没有公开听到报告，可看看「全部」。"
-                        HomeFilter.ALL -> "下拉刷新或检查网络；内置星历也未能载入。"
+                        HomeFilter.RECENT -> "最近 24 小时没有公开听到报告，可以看看「全部」。"
+                        HomeFilter.ALL -> "检查网络后，在「我的」里刷新数据。"
                     },
                     actionLabel = when (filter) {
                         HomeFilter.FOLLOWING -> "去挑选卫星"
@@ -300,9 +302,7 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     ui: UiState,
-    now: Long,
     onOpenCatalog: () -> Unit,
-    onRefresh: () -> Unit,
     onOpenMe: () -> Unit,
 ) {
     val hour = LocalTime.now().hour
@@ -312,23 +312,14 @@ private fun HomeHeader(
         else -> "晚上好"
     }
     val callsign = ui.settings.callsign.ifBlank { "火腿" }
-    val initial = callsign.firstOrNull()?.toString()?.uppercase() ?: "H"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(QqBlue, QqBlueDeep)))
-                    .clickable { onOpenMe() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initial,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
+            ProfileAvatar(
+                avatarPath = ui.settings.avatarPath,
+                callsign = ui.settings.callsign,
+                size = 44.dp,
+                onClick = onOpenMe,
+            )
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -342,20 +333,6 @@ private fun HomeHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            IconButton(onClick = onRefresh, enabled = !ui.refreshing) {
-                if (ui.refreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(19.dp),
-                        strokeWidth = 2.dp,
-                        color = QqBlue,
-                    )
-                } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新数据", tint = QqBlue)
-                }
-            }
-            IconButton(onClick = onOpenCatalog) {
-                Icon(Icons.Default.Search, contentDescription = "搜索卫星", tint = MaterialTheme.colorScheme.onSurface)
             }
         }
 
@@ -386,11 +363,6 @@ private fun HomeHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "发现",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = QqBlue,
-                )
             }
         }
     }
@@ -420,6 +392,12 @@ private fun HeroCard(
     val pass = current ?: next
     val activeNow = current != null
     val shape = RoundedCornerShape(28.dp)
+    val pulse by rememberInfiniteTransition(label = "livePulse").animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "livePulseAlpha",
+    )
 
     Box(
         modifier = Modifier
@@ -464,7 +442,7 @@ private fun HeroCard(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.2f))
+                            .background(Color.White.copy(alpha = 0.14f + pulse * 0.13f))
                             .padding(horizontal = 9.dp, vertical = 4.dp),
                     ) {
                         Text(
@@ -487,7 +465,7 @@ private fun HeroCard(
                     text = if (passesReady) {
                         "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
                     } else {
-                        "正在用本地 SGP4 推算未来 48 小时的过境。"
+                        "正在计算未来 48 小时的过境。"
                     },
                     color = Color.White.copy(alpha = 0.86f),
                     style = MaterialTheme.typography.bodySmall,
@@ -523,6 +501,11 @@ private fun HeroCard(
                 Spacer(Modifier.height(4.dp))
                 if (activeNow) {
                     val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    val progress by animateFloatAsState(
+                        targetValue = fraction,
+                        animationSpec = tween(700),
+                        label = "passProgress",
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -532,7 +515,7 @@ private fun HeroCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(fraction)
+                                .fillMaxWidth(progress)
                                 .height(5.dp)
                                 .clip(CircleShape)
                                 .background(Color.White),

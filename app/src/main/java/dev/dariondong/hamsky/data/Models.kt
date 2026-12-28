@@ -27,6 +27,12 @@ data class AmsatCatalogItem(
 )
 
 @Serializable
+data class AmsatGpName(
+    @SerialName("AMSAT_NAME") val amsatName: String = "",
+    @SerialName("NORAD_CAT_ID") val noradCatId: Int? = null,
+)
+
+@Serializable
 data class AmsatReportsResponse(
     val data: List<AmsatReportItem> = emptyList(),
 )
@@ -105,6 +111,7 @@ data class SatInfo(
     val latestGrid: String?,
     val transmitters: List<TransmitterInfo>,
     val activity: ActivityLevel,
+    val recentHeardCount: Int = 0,
 ) {
     val isActive: Boolean get() = activity == ActivityLevel.HEARD || activity == ActivityLevel.CREW
     val primaryTransmitter: TransmitterInfo? get() = transmitters.firstOrNull { it.downlinkHz != null }
@@ -194,12 +201,38 @@ data class UserSettings(
     val minElevation: Int = 10,
     val notifyEnabled: Boolean = true,
     val notifyAtStart: Boolean = true,
+    val notifyActivity: Boolean = true,
     val notifyScope: NotifyScope = NotifyScope.FOLLOWED,
+    val avatarPath: String = "",
     val aiBaseUrl: String = "https://api.deepseek.com",
     val aiModel: String = "deepseek-chat",
     val aiApiKey: String = "",
     val aiBriefing: String = "",
     val aiBriefingAtMs: Long = 0L,
+)
+
+@Serializable
+data class RssItem(
+    val id: String,
+    val sourceId: String,
+    val sourceName: String,
+    val title: String,
+    val link: String,
+    val publishedMs: Long,
+    val summary: String,
+)
+
+@Serializable
+data class RssTranslation(
+    val title: String,
+    val summary: String,
+)
+
+data class RssSnapshot(
+    val items: List<RssItem> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val lastUpdatedMs: Long = 0L,
 )
 
 data class RefreshResult(

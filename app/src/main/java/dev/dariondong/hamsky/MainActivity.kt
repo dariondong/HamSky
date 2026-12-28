@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import dev.dariondong.hamsky.notify.NotificationContract
+import dev.dariondong.hamsky.ui.AppTab
 import dev.dariondong.hamsky.ui.HamSkyRoot
 import dev.dariondong.hamsky.ui.MainViewModel
 
@@ -35,6 +36,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNotificationIntent(intent: Intent?) {
         val noradId = intent?.getIntExtra(NotificationContract.EXTRA_OPEN_NORAD, -1) ?: -1
-        if (noradId > 0) viewModel.openSatellite(noradId)
+        if (noradId > 0) {
+            viewModel.openSatellite(noradId)
+            return
+        }
+        val tab = intent?.getStringExtra(NotificationContract.EXTRA_OPEN_TAB)
+        if (tab == NotificationContract.TAB_FEED) viewModel.openTab(AppTab.FEED)
     }
 }
