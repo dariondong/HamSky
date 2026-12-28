@@ -216,6 +216,7 @@ data class PassWindow(
     val isHighOrbit: Boolean = false,
 ) {
     val durationMs: Long get() = (losMs - aosMs).coerceAtLeast(0L)
+    val key: String get() = "$noradId:$aosMs"
 }
 
 enum class NotifyScope {
@@ -231,6 +232,7 @@ data class UserSettings(
     val locationSource: String = "unset",
     val onboardingCompleted: Boolean = false,
     val favorites: Set<Int> = emptySet(),
+    val mutedPassKeys: Set<String> = emptySet(),
     val leadMinutes: Int = 10,
     val minElevation: Int = 10,
     val notifyEnabled: Boolean = true,

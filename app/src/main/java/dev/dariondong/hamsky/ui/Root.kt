@@ -301,6 +301,7 @@ private fun MainTabs(
                     onOpenSatellite = viewModel::openSatellite,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onRefresh = viewModel::refresh,
+                    onTogglePassMuted = viewModel::togglePassMuted,
                 )
                 AppTab.FEED -> FeedScreen(
                     ui = ui,

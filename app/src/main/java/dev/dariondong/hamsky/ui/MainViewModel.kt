@@ -394,6 +394,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Favorites and location
     // -----------------------------------------------------------------------
 
+    fun togglePassMuted(pass: PassWindow) {
+        val muted = pass.key in settingsStore.settings.value.mutedPassKeys
+        settingsStore.setPassMuted(pass.key, !muted)
+    }
+
     fun toggleFavorite(noradId: Int) {
         val current = settingsStore.settings.value.favorites
         val adding = noradId !in current

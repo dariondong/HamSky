@@ -60,6 +60,7 @@ class SettingsStore(context: Context) {
             ?.mapNotNull { it.trim().toIntOrNull() }
             ?.toSet()
             ?: emptySet(),
+        mutedPassKeys = prefs.getStringSet(KEY_MUTED_PASS_KEYS, emptySet())?.toSet() ?: emptySet(),
         leadMinutes = prefs.getInt(KEY_LEAD_MINUTES, 10),
         minElevation = prefs.getInt(KEY_MIN_ELEVATION, 10),
         notifyEnabled = prefs.getBoolean(KEY_NOTIFY_ENABLED, true),
@@ -103,6 +104,12 @@ class SettingsStore(context: Context) {
 
     fun setFavorites(ids: Set<Int>) {
         prefs.edit().putString(KEY_FAVORITES, ids.sorted().joinToString(",")).apply()
+    }
+
+    fun setPassMuted(key: String, muted: Boolean) {
+        val current = prefs.getStringSet(KEY_MUTED_PASS_KEYS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (muted) current.add(key) else current.remove(key)
+        prefs.edit().putStringSet(KEY_MUTED_PASS_KEYS, current).apply()
     }
 
     fun setLeadMinutes(minutes: Int) {
@@ -207,6 +214,7 @@ class SettingsStore(context: Context) {
         private const val KEY_LOCATION_SOURCE = "location_source"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_FAVORITES = "favorites"
+        private const val KEY_MUTED_PASS_KEYS = "muted_pass_keys"
         private const val KEY_LEAD_MINUTES = "lead_minutes"
         private const val KEY_MIN_ELEVATION = "min_elevation"
         private const val KEY_NOTIFY_ENABLED = "notify_enabled"

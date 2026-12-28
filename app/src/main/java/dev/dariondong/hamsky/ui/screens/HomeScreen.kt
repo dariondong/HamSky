@@ -105,8 +105,8 @@ fun HomeScreen(
             .groupBy { it.noradId }
             .mapValues { (_, list) -> list.minByOrNull { it.aosMs } }
     }
-    val favoritePasses = remember(ui.passes, settings.favorites) {
-        ui.passes.filter { it.noradId in settings.favorites }
+    val favoritePasses = remember(ui.passes, settings.favorites, settings.mutedPassKeys) {
+        ui.passes.filter { it.noradId in settings.favorites && it.key !in settings.mutedPassKeys }
     }
     val currentNorads = remember(favoritePasses, now) {
         favoritePasses.filter { now in it.aosMs..it.losMs }.map { it.noradId }.toSet()
@@ -120,9 +120,10 @@ fun HomeScreen(
                 ?.let { it.noradId to it.aosMs }
         }
     }
-    val upcoming = remember(ui.passes, now, settings.favorites, currentNorads, heroNextKey) {
+    val upcoming = remember(ui.passes, now, settings.favorites, settings.mutedPassKeys, currentNorads, heroNextKey) {
         ui.passes.filter {
             it.noradId in settings.favorites &&
+                it.key !in settings.mutedPassKeys &&
                 !it.isHighOrbit &&
                 it.noradId !in currentNorads &&
                 (heroNextKey == null || (it.noradId to it.aosMs) != heroNextKey) &&
@@ -174,7 +175,7 @@ fun HomeScreen(
 
         item(key = "hero") {
             HeroCard(
-                passes = ui.passes.filter { it.noradId in settings.favorites },
+                passes = ui.passes.filter { it.noradId in settings.favorites && it.key !in settings.mutedPassKeys },
                 favorites = settings.favorites,
                 aiFlaggedNorads = ui.aiFlaggedNorads,
                 passesReady = ui.passesReady,

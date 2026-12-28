@@ -1,5 +1,6 @@
 package dev.dariondong.hamsky.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,10 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +48,7 @@ import dev.dariondong.hamsky.ui.components.PassCard
 import dev.dariondong.hamsky.ui.components.QqChoiceChip
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.rememberNow
+import dev.dariondong.hamsky.ui.theme.QqAmber
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.util.dateText
 import dev.dariondong.hamsky.util.addPassToCalendar
@@ -65,6 +72,7 @@ fun PassScreen(
     onOpenSatellite: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
     onRefresh: () -> Unit,
+    onTogglePassMuted: (PassWindow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow(intervalMs = 30_000L)
@@ -216,12 +224,14 @@ fun PassScreen(
                 }
             }
             items(highOrbitPasses, key = { "pass-high-${it.noradId}-${it.aosMs}" }) { pass ->
-                PassCard(
+                SwipeablePassCard(
                     pass = pass,
                     nowMs = now,
                     isFavorite = true,
+                    muted = pass.key in ui.settings.mutedPassKeys,
                     onClick = { onOpenSatellite(pass.noradId) },
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    onToggleMuted = { onTogglePassMuted(pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                 )
             }
@@ -239,12 +249,14 @@ fun PassScreen(
                 }
             }
             items(currentPasses, key = { "pass-current-${it.noradId}-${it.aosMs}" }) { pass ->
-                PassCard(
+                SwipeablePassCard(
                     pass = pass,
                     nowMs = now,
                     isFavorite = true,
+                    muted = pass.key in ui.settings.mutedPassKeys,
                     onClick = { onOpenSatellite(pass.noradId) },
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    onToggleMuted = { onTogglePassMuted(pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                 )
             }
@@ -296,17 +308,76 @@ fun PassScreen(
                     }
                 }
                 items(passes, key = { "pass-${it.noradId}-${it.aosMs}" }) { pass ->
-                    PassCard(
+                    SwipeablePassCard(
                         pass = pass,
                         nowMs = now,
                         isFavorite = pass.noradId in ui.settings.favorites,
+                        muted = pass.key in ui.settings.mutedPassKeys,
                         onClick = { onOpenSatellite(pass.noradId) },
                         onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                        onToggleMuted = { onTogglePassMuted(pass) },
                         aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     )
                 }
             }
         }
 
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeablePassCard(
+    pass: PassWindow,
+    nowMs: Long,
+    isFavorite: Boolean,
+    muted: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleMuted: () -> Unit,
+    aiFlagged: Boolean,
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onToggleMuted()
+            }
+            false
+        },
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                    )
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    text = if (muted) "取消置灰" else "置灰",
+                    color = if (muted) QqBlue else QqAmber,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        },
+    ) {
+        Box(modifier = Modifier.alpha(if (muted) 0.42f else 1f)) {
+            PassCard(
+                pass = pass,
+                nowMs = nowMs,
+                isFavorite = isFavorite,
+                onClick = onClick,
+                onToggleFavorite = onToggleFavorite,
+                aiFlagged = aiFlagged,
+            )
+        }
     }
 }
