@@ -249,6 +249,7 @@ data class UserSettings(
     val aiActivityTrace: String = "",
     val spaceTrackUser: String = "",
     val spaceTrackPassword: String = "",
+    val customTleUrl: String = "",
 )
 
 @Serializable

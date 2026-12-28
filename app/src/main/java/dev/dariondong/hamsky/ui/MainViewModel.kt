@@ -474,6 +474,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setCustomTleUrl(url: String) {
+        settingsStore.setCustomTleUrl(url)
+        if (url.isBlank()) {
+            repository.clearCustomTleCache()
+            postMessage("自定义 TLE 源已关闭")
+        } else {
+            postMessage("自定义 TLE 源已配置，正在刷新")
+            refresh()
+        }
+    }
+
     fun previewLiveNotification() {
         val shown = PassLiveCenter.preview(getApplication<Application>())
         postMessage(if (shown) "实时通知预览已发送" else "无法预览：请允许通知，或已有正在进行的实时通知")

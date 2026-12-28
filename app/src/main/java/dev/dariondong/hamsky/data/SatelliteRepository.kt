@@ -104,8 +104,12 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
             val lastSpaceTrack = dataPrefs.getLong(KEY_LAST_SPACE_TRACK, 0L)
             val spaceTrackDue = spaceTrackUser.isNotBlank() && spaceTrackPassword.isNotBlank() &&
                 (force || now - lastSpaceTrack >= SPACE_TRACK_TTL_MS)
+            val customUrl = settings.customTleUrl.trim()
+            val lastCustomTle = dataPrefs.getLong(KEY_LAST_CUSTOM_TLE, 0L)
+            val customTleDue = customUrl.isNotBlank() &&
+                (force || now - lastCustomTle >= CUSTOM_TLE_TTL_MS)
 
-            if (!gpDue && !amsatDue && !txDue && !tleDue && !spaceTrackDue) {
+            if (!gpDue && !amsatDue && !txDue && !tleDue && !spaceTrackDue && !customTleDue) {
                 return@withLock RefreshResult(throttled = force)
             }
 
@@ -125,6 +129,9 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                 }
                 if (txDue) add(FetchTarget("transmitters.json", SATNOGS_TX_URL, "发射机"))
                 if (tleDue) add(FetchTarget("tles.json", SATNOGS_TLE_URL, "轨道"))
+                if (customTleDue) {
+                    add(FetchTarget("custom_tle.txt", customUrl, "自定义 TLE", "*/*"))
+                }
             }
 
             val outcomes = coroutineScope {
@@ -140,6 +147,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
             var amsatAnyOk = false
             var txOk = false
             var tleOk = false
+            var customOk = false
 
             for (outcome in outcomes) {
                 val body = outcome.body
@@ -153,6 +161,10 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                             }
                             "tles.json" -> {
                                 tleOk = true
+                                updatedSources += "轨道"
+                            }
+                            "custom_tle.txt" -> {
+                                customOk = true
                                 updatedSources += "轨道"
                             }
                             "reports.json" -> { reportsOk = true; amsatAnyOk = true; updatedSources += "活动" }
@@ -190,6 +202,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
             if (txOk) editor.putLong(KEY_LAST_TX, now)
             if (tleOk) editor.putLong(KEY_LAST_TLE, now)
             if (spaceTrackOk) editor.putLong(KEY_LAST_SPACE_TRACK, now)
+            if (customOk) editor.putLong(KEY_LAST_CUSTOM_TLE, now)
             editor.apply()
             _snapshot.value = buildSnapshot()
             RefreshResult(
@@ -204,7 +217,12 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
     // Network
     // -----------------------------------------------------------------------
 
-    private data class FetchTarget(val name: String, val url: String, val label: String)
+    private data class FetchTarget(
+        val name: String,
+        val url: String,
+        val label: String,
+        val accept: String = "application/json",
+    )
     private data class FetchOutcome(
         val name: String,
         val label: String,
@@ -217,7 +235,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
             val request = Request.Builder()
                 .url(target.url)
                 .header("User-Agent", USER_AGENT)
-                .header("Accept", "application/json")
+                .header("Accept", target.accept)
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -318,6 +336,12 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
     fun clearSpaceTrackCache() {
         File(cacheDir, "space_track.tle").delete()
         dataPrefs.edit().putLong(KEY_LAST_SPACE_TRACK, 0L).apply()
+        _snapshot.value = buildSnapshot()
+    }
+
+    fun clearCustomTleCache() {
+        File(cacheDir, "custom_tle.txt").delete()
+        dataPrefs.edit().putLong(KEY_LAST_CUSTOM_TLE, 0L).apply()
         _snapshot.value = buildSnapshot()
     }
 
@@ -430,6 +454,12 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
         val satnogsTles = decode<List<SatnogsTleItem>>(readSource("tles.json"), emptyList())
             .mapNotNull { it.toOrbitMeanElements() }
         val spaceTrackTles = parseTleSet(readSource("space_track.tle"))
+        val customText = readSource("custom_tle.txt")
+        val customTles = parseTleSet(customText).ifEmpty {
+            decode<List<SatnogsTleItem>>(customText, emptyList())
+                .mapNotNull { it.toOrbitMeanElements() }
+                .ifEmpty { decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, customText) }
+        }
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
@@ -440,7 +470,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
         // distribution. Duplicate NORAD ids keep whichever element set has the
         // newer epoch. This keeps the library usable for objects that are no
         // longer listed in CelesTrak's amateur group, including 6-digit ids.
-        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp + satnogsTles + spaceTrackTles)
+        val gpByNorad = (customTles + celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp + satnogsTles + spaceTrackTles)
             .filter { it.noradCatId > 0 }
             .groupBy { it.noradCatId.toInt() }
         val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
@@ -656,6 +686,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
         private const val TLE_TTL_MS = 6 * 60 * 60 * 1000L
         private const val TLE_MIN_INTERVAL_MS = 15 * 60 * 1000L
         private const val SPACE_TRACK_TTL_MS = 60 * 60 * 1000L
+        private const val CUSTOM_TLE_TTL_MS = 6 * 60 * 60 * 1000L
         private const val ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000L
 
         private const val KEY_LAST_GP = "last_gp_fetch"
@@ -664,5 +695,6 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
         private const val KEY_LAST_TX = "last_tx_fetch"
         private const val KEY_LAST_TLE = "last_tle_fetch"
         private const val KEY_LAST_SPACE_TRACK = "last_space_track_fetch"
+        private const val KEY_LAST_CUSTOM_TLE = "last_custom_tle_fetch"
     }
 }

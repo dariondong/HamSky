@@ -103,6 +103,7 @@ fun MeScreen(
     onPreviewLiveNotification: () -> Unit,
     onOpenAbout: () -> Unit,
     onSetSpaceTrack: (String, String) -> Unit,
+    onSetCustomTleUrl: (String) -> Unit,
     onTestNotification: () -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onSetMinElevation: (Int) -> Unit,
@@ -124,6 +125,7 @@ fun MeScreen(
     var showAi by remember { mutableStateOf(false) }
     var showAiLog by remember { mutableStateOf(false) }
     var showSpaceTrack by remember { mutableStateOf(false) }
+    var showCustomTle by remember { mutableStateOf(false) }
     var showLead by remember { mutableStateOf(false) }
     var showElevation by remember { mutableStateOf(false) }
     var showScope by remember { mutableStateOf(false) }
@@ -365,6 +367,14 @@ fun MeScreen(
                 )
                 CardDivider()
                 SettingRow(
+                    title = "自定义 TLE 源",
+                    subtitle = "可填 TLE/OMM 的 HTTPS 地址；对比所有源取最新历元，同历元优先自定义",
+                    value = if (settings.customTleUrl.isBlank()) "未配置" else "已配置",
+                    valueColor = if (settings.customTleUrl.isBlank()) QqAmber else QqGreen,
+                    onClick = { showCustomTle = true },
+                )
+                CardDivider()
+                SettingRow(
                     title = "轨道数据",
                     value = fetchTime(ui.gpFetchedAtMs),
                 )
@@ -461,6 +471,16 @@ fun MeScreen(
             onSave = { user, password ->
                 onSetSpaceTrack(user, password)
                 showSpaceTrack = false
+            },
+        )
+    }
+    if (showCustomTle) {
+        CustomTleDialog(
+            settings = settings,
+            onDismiss = { showCustomTle = false },
+            onSave = { url ->
+                onSetCustomTleUrl(url)
+                showCustomTle = false
             },
         )
     }
@@ -941,6 +961,50 @@ private fun SpaceTrackDialog(
                     cleanUser.isBlank() && cleanPassword.isBlank() -> onSave("", "")
                     cleanUser.isBlank() || cleanPassword.isBlank() -> error = "邮箱和密码需要同时填写，或者同时清空关闭"
                     else -> onSave(cleanUser, cleanPassword)
+                }
+            }) { Text("保存并刷新") }
+        }
+    }
+}
+
+@Composable
+private fun CustomTleDialog(
+    settings: UserSettings,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var url by remember { mutableStateOf(settings.customTleUrl) }
+    var error by remember { mutableStateOf<String?>(null) }
+    MeDialog(title = "自定义 TLE 源", onDismiss = onDismiss) {
+        Text(
+            "填写可直接访问的 HTTPS 地址，内容可以是 TLE 文本、OMM JSON，或 SatNOGS TLE JSON。HamSky 会与 CelesTrak、AMSAT、SatNOGS、Space-Track 按最新历元比较；同一历元优先使用自定义源。留空保存可关闭。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text("TLE URL") },
+            placeholder = { Text("https://example.com/tle.txt") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (error != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(error!!, style = MaterialTheme.typography.labelSmall, color = QqRed)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("取消") }
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = {
+                val clean = url.trim()
+                when {
+                    clean.isNotBlank() && !clean.startsWith("https://") ->
+                        error = "请使用 HTTPS 地址"
+                    else -> onSave(clean)
                 }
             }) { Text("保存并刷新") }
         }

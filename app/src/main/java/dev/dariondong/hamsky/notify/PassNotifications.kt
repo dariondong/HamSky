@@ -127,7 +127,6 @@ class PassAlarmScheduler(context: Context) {
                             pass.activity == ActivityLevel.CREW
                 }
             }
-            .filterNot { it.isHighOrbit }
             .sortedBy { it.aosMs }
             .take(MAX_PASSES)
             .toList()
@@ -157,7 +156,7 @@ class PassAlarmScheduler(context: Context) {
                     scheduledIds += id
                 }
             }
-            if (settings.liveActivityEnabled && pass.noradId in settings.favorites) {
+            if (settings.liveActivityEnabled && pass.noradId in settings.favorites && !pass.isHighOrbit) {
                 val id = allocateId()
                 if (scheduleOne(id, pass, NotificationContract.ALERT_LIVE_START, pass.aosMs)) {
                     scheduledIds += id

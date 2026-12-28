@@ -80,6 +80,7 @@ class SettingsStore(context: Context) {
         aiActivityTrace = prefs.getString(KEY_AI_ACTIVITY_TRACE, "") ?: "",
         spaceTrackUser = prefs.getString(KEY_SPACE_TRACK_USER, "") ?: "",
         spaceTrackPassword = prefs.getString(KEY_SPACE_TRACK_PASSWORD, "") ?: "",
+        customTleUrl = prefs.getString(KEY_CUSTOM_TLE_URL, "") ?: "",
     )
 
     fun setCallsign(value: String) {
@@ -185,6 +186,10 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun setCustomTleUrl(url: String) {
+        prefs.edit().putString(KEY_CUSTOM_TLE_URL, url.trim()).apply()
+    }
+
     companion object {
         const val DEFAULT_CALLSIGN = ""
         const val DEFAULT_LAT = 0.0
@@ -220,6 +225,7 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_ACTIVITY_TRACE = "ai_activity_trace"
         private const val KEY_SPACE_TRACK_USER = "space_track_user"
         private const val KEY_SPACE_TRACK_PASSWORD = "space_track_password"
+        private const val KEY_CUSTOM_TLE_URL = "custom_tle_url"
         private const val KEY_AI_MODEL_MIGRATED = "ai_model_migrated_v4"
     }
 }
