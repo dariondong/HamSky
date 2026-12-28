@@ -111,6 +111,11 @@ if tap_by_text "搜索卫星、频率、NORAD"; then
   shot 02-catalog.png
   capture_ui screens/ui-catalog.xml
   python3 tools/catalog_count.py screens/ui-catalog.xml
+  if grep -q '近期听到 · ' screens/ui-catalog.xml; then
+    echo "recent heard counts are visible on satellite cards"
+  else
+    echo "note: recent heard counts were not visible at capture time"
+  fi
   if scroll_and_tap "RS-44"; then
     sleep 4
     shot 02b-detail.png
@@ -120,7 +125,7 @@ if tap_by_text "搜索卫星、频率、NORAD"; then
       shot 02c-map.png
       capture_ui screens/ui-map.xml
       # Pan the map.
-      adb shell input swipe 700 1250 480 1250 300
+      adb shell input swipe 700 700 470 700 300
       sleep 2
       shot 02d-map-panned.png
       adb shell input keyevent KEYCODE_BACK
@@ -151,6 +156,9 @@ if tap_by_text "配置 AI"; then
   capture_ui screens/ui-ai-config.xml
   adb shell input keyevent KEYCODE_BACK
   sleep 2
+  # Opening AI settings from the Feed switches to the Me tab; return to Feed.
+  tab_tap "动态" 5
+  sleep 3
 fi
 
 # RSS subscription section.
