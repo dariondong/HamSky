@@ -82,7 +82,7 @@ class AiClient {
                 settings = settings,
                 systemPrompt = if (searchMode == SearchMode.NONE) SYSTEM_PROMPT else WEB_SYSTEM_PROMPT,
                 userPrompt = prompt,
-                maxTokens = if (searchMode == SearchMode.NONE) 600 else 800,
+                maxTokens = if (searchMode == SearchMode.NONE) 600 else 1200,
                 searchMode = searchMode,
             )
         } catch (first: Exception) {
@@ -358,10 +358,12 @@ class AiClient {
             sb.appendLine("【用户问题】${question.take(300)}")
         }
         sb.appendLine()
-        sb.appendLine("请用中文回答，控制在 250 字以内，依次给出：")
+        sb.appendLine("请用中文回答，控制在 650 字以内，依次给出：")
         sb.appendLine("1. 当前活动热度的一句话判断；")
         sb.appendLine("2. 未来 24 小时最值得跟踪的 3 颗卫星（本地时间、最高仰角、可用频率/模式）；数据不足时少给几次；")
-        sb.appendLine("3. 一句可执行建议。")
+        sb.appendLine("3. 最近或即将发生的卫星活动，最多 3 条。每条必须单独一行，严格按以下格式（全角竖线分隔，不要编号）：")
+        sb.appendLine("活动：标题｜说明｜时间｜卫星名称（多个用、分隔）｜来源URL")
+        sb.appendLine("4. 一句可执行建议。")
         sb.appendLine("不要提及数据抓取过程、接口、字段、分页、上下文或模型限制；不要使用 Markdown 加粗、标题或表格；可以使用 1. 2. 3. 编号。")
         sb.appendLine("数据不足时直接说明，不要猜测。")
         if (webSearch) {

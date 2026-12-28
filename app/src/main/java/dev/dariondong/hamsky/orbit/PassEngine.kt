@@ -79,6 +79,7 @@ object PassEngine {
                     frequencyLabel = primary?.downlinkHz?.let { formatFrequency(it) },
                     mode = primary?.mode,
                     downlinkHz = primary?.downlinkHz,
+                    hasSstv = info.isSstv,
                 )
             }
         }

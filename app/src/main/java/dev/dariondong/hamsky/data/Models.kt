@@ -120,6 +120,7 @@ data class SatInfo(
     val reportModes: List<AmsatReportMode> = emptyList(),
 ) {
     val isActive: Boolean get() = activity == ActivityLevel.HEARD || activity == ActivityLevel.CREW
+    val isSstv: Boolean get() = transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }
     val primaryTransmitter: TransmitterInfo? get() = transmitters.firstOrNull { it.downlinkHz != null }
 
     /** Free-text index for the catalog search. */
@@ -185,6 +186,7 @@ data class PassWindow(
     val frequencyLabel: String?,
     val mode: String?,
     val downlinkHz: Long?,
+    val hasSstv: Boolean = false,
 ) {
     val durationMs: Long get() = (losMs - aosMs).coerceAtLeast(0L)
 }

@@ -689,7 +689,7 @@ fun SatelliteRow(
                     sat.primaryTransmitter?.mode?.takeIf { it.isNotBlank() }?.let { mode ->
                         QqTag(mode, QqBlue)
                     }
-                    if (sat.transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }) {
+                    if (sat.isSstv) {
                         QqTag("SSTV", QqViolet)
                     }
                 }

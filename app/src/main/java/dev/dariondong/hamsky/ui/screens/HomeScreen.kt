@@ -65,6 +65,7 @@ import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
+import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.PermissionSnapshot
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText

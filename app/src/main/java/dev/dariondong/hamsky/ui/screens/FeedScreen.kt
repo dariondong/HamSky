@@ -84,6 +84,7 @@ import java.time.LocalTime
 
 private enum class FeedSection(val label: String) {
     REPORTS("实时听况"),
+    ACTIVITY("卫星活动"),
     NEWS("RSS 订阅"),
 }
 
@@ -112,6 +113,8 @@ fun FeedScreen(
     val now by rememberNow(intervalMs = 30_000L)
     val reportsLoading = section == FeedSection.REPORTS && ui.refreshing
     val newsLoading = section == FeedSection.NEWS && news.loading
+    val activityLoading = section == FeedSection.ACTIVITY && ui.aiLoading
+    val loading = reportsLoading || newsLoading || activityLoading
 
     LaunchedEffect(section) {
         if (section == FeedSection.NEWS) onRefreshNews(false)
@@ -131,12 +134,16 @@ fun FeedScreen(
             )
             IconButton(
                 onClick = {
-                    if (section == FeedSection.NEWS) onRefreshNews(true) else onRefreshReports()
+                    when (section) {
+                        FeedSection.NEWS -> onRefreshNews(true)
+                        FeedSection.ACTIVITY -> onAskAi()
+                        else -> onRefreshReports()
+                    }
                 },
-                enabled = !reportsLoading && !newsLoading,
+                enabled = !loading,
                 modifier = Modifier.align(Alignment.CenterEnd),
             ) {
-                if (reportsLoading || newsLoading) {
+                if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(19.dp),
                         strokeWidth = 2.dp,
@@ -159,6 +166,11 @@ fun FeedScreen(
                 text = FeedSection.REPORTS.label,
                 selected = section == FeedSection.REPORTS,
                 onClick = { section = FeedSection.REPORTS },
+            )
+            QqChoiceChip(
+                text = FeedSection.ACTIVITY.label,
+                selected = section == FeedSection.ACTIVITY,
+                onClick = { section = FeedSection.ACTIVITY },
             )
             QqChoiceChip(
                 text = FeedSection.NEWS.label,
@@ -190,6 +202,13 @@ fun FeedScreen(
                     onOpenAiSettings = onOpenAiSettings,
                     onOpenSatellite = onOpenSatellite,
                     onToggleFavorite = onToggleFavorite,
+                )
+                FeedSection.ACTIVITY -> ActivityPage(
+                    ui = ui,
+                    nowMs = now,
+                    onAskAi = onAskAi,
+                    onOpenAiSettings = onOpenAiSettings,
+                    onOpenSatellite = onOpenSatellite,
                 )
                 FeedSection.NEWS -> NewsPage(
                     ui = ui,
@@ -268,6 +287,178 @@ private fun ReportsPage(
                     now = nowMs,
                     onClick = report.noradId?.takeIf { it in satIds }?.let { onOpenSatellite },
                 )
+            }
+        }
+    }
+}
+
+private data class AiActivityCard(
+    val title: String,
+    val detail: String,
+    val whenText: String,
+    val satellites: String,
+    val source: String,
+)
+
+private fun parseAiActivities(text: String): List<AiActivityCard> {
+    if (text.isBlank()) return emptyList()
+    val cards = mutableListOf<AiActivityCard>()
+    text.lines().forEach { raw ->
+        val line = raw.replace("**", "").trim()
+        val full = line.indexOf("活动：")
+        val half = line.indexOf("活动:")
+        val idx = if (full >= 0) full else half
+        if (idx < 0) return@forEach
+        val parts = line.substring(idx + 3).trim().split('｜', '|').map { it.trim() }
+        if (parts.firstOrNull().isNullOrBlank()) return@forEach
+        cards += AiActivityCard(
+            title = parts.getOrElse(0) { "" },
+            detail = parts.getOrElse(1) { "" },
+            whenText = parts.getOrElse(2) { "" },
+            satellites = parts.getOrElse(3) { "" },
+            source = parts.getOrElse(4) { "" },
+        )
+    }
+    if (cards.isNotEmpty()) return cards.take(4)
+    return listOf(
+        AiActivityCard(
+            title = "AI 联网摘要",
+            detail = text.trim(),
+            whenText = "",
+            satellites = "",
+            source = "",
+        ),
+    )
+}
+
+@Composable
+private fun ActivityPage(
+    ui: UiState,
+    nowMs: Long,
+    onAskAi: () -> Unit,
+    onOpenAiSettings: () -> Unit,
+    onOpenSatellite: (Int) -> Unit,
+) {
+    val settings = ui.settings
+    val hasKey = settings.aiApiKey.isNotBlank()
+    val cards = remember(settings.aiBriefing) { parseAiActivities(settings.aiBriefing) }
+    val uriHandler = LocalUriHandler.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "activity-title") {
+            SectionHeader(
+                title = "卫星活动",
+                trailing = when {
+                    ui.aiLoading -> "更新中…"
+                    !hasKey -> "配置 AI"
+                    else -> "AI 联网"
+                },
+                onTrailingClick = when {
+                    ui.aiLoading -> null
+                    !hasKey -> onOpenAiSettings
+                    else -> onAskAi
+                },
+            )
+        }
+        if (ui.aiError != null) {
+            item(key = "activity-error") {
+                ErrorBanner(
+                    message = ui.aiError.orEmpty(),
+                    onRetry = if (hasKey) onAskAi else null,
+                )
+            }
+        }
+        if (cards.isEmpty() || settings.aiBriefing.isBlank()) {
+            item(key = "activity-empty") {
+                EmptyState(
+                    title = "还没有卫星活动",
+                    message = if (hasKey) {
+                        "点「AI 联网」检索最近的 SSTV、ARISS、卫星发射和通联活动。"
+                    } else {
+                        "先在「我的」配置 AI 服务，才能联网生成活动卡片。"
+                    },
+                    actionLabel = if (hasKey) "AI 联网" else "配置 AI",
+                    onAction = if (hasKey) onAskAi else onOpenAiSettings,
+                )
+            }
+        } else {
+            items(cards) { card ->
+                SoftCard(contentPadding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(card.title, style = MaterialTheme.typography.titleMedium)
+                        if (card.detail.isNotBlank()) {
+                            Text(
+                                text = card.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (card.whenText.isNotBlank()) {
+                            Text(
+                                text = "时间：${card.whenText}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        val names = card.satellites
+                            .split('、', ',', '，', '/')
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                        if (names.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                names.forEach { name ->
+                                    val sat = ui.satellites.firstOrNull { candidate ->
+                                        candidate.name.equals(name, ignoreCase = true) ||
+                                            candidate.fullName.equals(name, ignoreCase = true) ||
+                                            candidate.amsatNames.any { it.equals(name, ignoreCase = true) }
+                                    }
+                                    val next = sat?.let { found ->
+                                        ui.passes
+                                            .filter { it.noradId == found.noradId && it.losMs > nowMs }
+                                            .minByOrNull { it.aosMs }
+                                    }
+                                    if (sat != null) {
+                                        TextButton(
+                                            onClick = { onOpenSatellite(sat.noradId) },
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                                        ) {
+                                            Text(
+                                                buildString {
+                                                    append(name)
+                                                    if (next != null) {
+                                                        append(" · 下次 ")
+                                                        append(next.aosMs.clockText())
+                                                        append(" · ")
+                                                        append(elevationText(next.maxElevation))
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        QqTag(name, QqBlue)
+                                    }
+                                }
+                            }
+                        }
+                        val source = card.source.trim()
+                        if (source.startsWith("http://") || source.startsWith("https://")) {
+                            TextButton(
+                                onClick = { runCatching { uriHandler.openUri(source) } },
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                            ) { Text("查看来源") }
+                        } else if (source.isNotBlank()) {
+                            Text(
+                                text = "来源：$source",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -718,7 +909,7 @@ private fun TrackingRow(
                 if (!radio.isNullOrBlank()) {
                     QqTag(radio, QqBlue)
                 }
-                if (sat.transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }) {
+                if (sat.isSstv) {
                     QqTag("SSTV", QqViolet)
                 }
             }

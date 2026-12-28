@@ -81,7 +81,7 @@ fun CatalogScreen(
                     CatalogFilter.FAVORITES -> sat.noradId in settings.favorites
                     CatalogFilter.WITH_FREQ -> sat.transmitters.isNotEmpty()
                     CatalogFilter.RECENT_HEARD -> sat.recentHeardCount > 0
-                    CatalogFilter.SSTV -> sat.transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }
+                    CatalogFilter.SSTV -> sat.isSstv
                 }
             }
             .filter { sat -> search.isEmpty() || sat.searchText.contains(search) }

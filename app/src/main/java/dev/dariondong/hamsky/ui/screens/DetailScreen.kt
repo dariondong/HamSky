@@ -1,5 +1,9 @@
 package dev.dariondong.hamsky.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +75,7 @@ import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
+import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.azimuthCompass
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
@@ -101,6 +107,7 @@ fun DetailScreen(
 ) {
     val sat = ui.selectedSatellite
     val settings = ui.settings
+    val context = LocalContext.current
     var showReport by remember { mutableStateOf(false) }
 
     Column(
@@ -157,6 +164,8 @@ fun DetailScreen(
         val satelliteReports = remember(ui.reports, sat.noradId) {
             ui.reports.filter { it.noradId == sat.noradId }
         }
+        val passForCalendar = passesForSat.firstOrNull { it.aosMs > now }
+            ?: passesForSat.firstOrNull { now in it.aosMs..it.losMs }
         val recentReports = remember(satelliteReports) { satelliteReports.take(6) }
         val favorite = sat.noradId in settings.favorites
 
@@ -216,7 +225,13 @@ fun DetailScreen(
             }
 
             item(key = "detail-pass-title") {
-                SectionHeader("过境预报", trailing = "未来 48 小时")
+                SectionHeader(
+                    title = "过境预报",
+                    trailing = if (passForCalendar != null) "加入日程" else null,
+                    onTrailingClick = passForCalendar?.let { pass ->
+                        { addPassToCalendar(context, sat, pass) }
+                    },
+                )
             }
 
             if (passesForSat.isEmpty()) {
@@ -411,6 +426,31 @@ private fun ReportDialog(
     )
 }
 
+private fun addPassToCalendar(context: Context, sat: SatInfo, pass: PassWindow) {
+    val radio = listOfNotNull(pass.frequencyLabel, pass.mode?.takeIf { it.isNotBlank() })
+        .joinToString(" ")
+        .ifBlank { "频率未知" }
+    val begin = pass.aosMs
+    val end = pass.losMs
+    val intent = Intent(Intent.ACTION_INSERT).apply {
+        data = CalendarContract.Events.CONTENT_URI
+        putExtra(CalendarContract.Events.TITLE, "HamSky · ${sat.name} 过境")
+        putExtra(
+            CalendarContract.Events.DESCRIPTION,
+            "HamSky 卫星过境\n卫星：${sat.name}（NORAD ${sat.noradId}）\n" +
+                "最高仰角：${elevationText(pass.maxElevation)}\n频率：$radio",
+        )
+        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+        putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
+        putExtra(CalendarContract.Events.EVENT_LOCATION, "最高仰角 ${elevationText(pass.maxElevation)}")
+        putExtra(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_FREE)
+        putExtra(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id)
+    }
+    runCatching { context.startActivity(intent) }
+        .onFailure { Toast.makeText(context, "没有可用的日历应用", Toast.LENGTH_SHORT).show() }
+}
+
 @Composable
 private fun DetailHero(sat: SatInfo) {
     val uriHandler = LocalUriHandler.current
@@ -441,6 +481,7 @@ private fun DetailHero(sat: SatInfo) {
         ) {
             QqTag("NORAD ${sat.noradId}")
             if (sat.objectId.isNotBlank()) QqTag(sat.objectId)
+            if (sat.isSstv) QqTag("SSTV", QqViolet)
             sat.primaryTransmitter?.let { tx ->
                 QqTag("${formatFrequency(tx.downlinkHz)} ${tx.mode}", QqBlue)
             }
