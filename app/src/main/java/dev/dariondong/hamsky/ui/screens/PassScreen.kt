@@ -80,11 +80,11 @@ fun PassScreen(
     val favoritePasses = remember(ui.passes, ui.settings.favorites, now) {
         ui.passes.filter { it.noradId in ui.settings.favorites && it.losMs > now }
     }
-    val currentPass = remember(favoritePasses, now, onlyActive) {
+    val currentPasses = remember(favoritePasses, now, onlyActive) {
         favoritePasses
             .filter { !it.isHighOrbit && now in it.aosMs..it.losMs }
             .filter { !onlyActive || it.activity == ActivityLevel.HEARD || it.activity == ActivityLevel.CREW }
-            .maxByOrNull { it.maxElevation }
+            .sortedWith(compareByDescending<PassWindow> { it.maxElevation }.thenBy { it.aosMs })
     }
     val futurePasses = remember(favoritePasses, now) {
         favoritePasses.filter { !it.isHighOrbit && it.aosMs > now }.sortedBy { it.aosMs }
@@ -107,7 +107,7 @@ fun PassScreen(
     val grouped = remember(filtered, now) {
         filtered.groupBy { it.aosMs.dateText() }
     }
-    val showCurrent = currentPass != null && (dateFilter.offset == null || dateFilter.offset == 0)
+    val showCurrent = currentPasses.isNotEmpty() && (dateFilter.offset == null || dateFilter.offset == 0)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -235,17 +235,17 @@ fun PassScreen(
                 ) {
                     Text("正在过境", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(6.dp))
-                    QqTag("仅显示 1 颗", QqBlue)
+                    QqTag("${currentPasses.size} 颗", QqBlue)
                 }
             }
-            item(key = "pass-current") {
+            items(currentPasses, key = { "pass-current-${it.noradId}-${it.aosMs}" }) { pass ->
                 PassCard(
-                    pass = currentPass!!,
+                    pass = pass,
                     nowMs = now,
                     isFavorite = true,
-                    onClick = { onOpenSatellite(currentPass.noradId) },
-                    onToggleFavorite = { onToggleFavorite(currentPass.noradId) },
-                    aiFlagged = currentPass.noradId in ui.aiFlaggedNorads,
+                    onClick = { onOpenSatellite(pass.noradId) },
+                    onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                 )
             }
         }
