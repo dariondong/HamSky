@@ -8,6 +8,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -388,8 +389,14 @@ private fun DeskPassSummary(
         AnimatedContent(
             targetState = state,
             transitionSpec = {
-                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 8 }) togetherWith
-                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 8 })
+                (
+                    fadeIn(tween(180, delayMillis = 140)) +
+                        slideInVertically(tween(180, delayMillis = 140)) { it / 8 }
+                    ) togetherWith
+                    (
+                        fadeOut(tween(140)) +
+                            slideOutVertically(tween(140)) { -it / 8 }
+                        ) using SizeTransform(clip = true)
             },
             label = "desk-pass-state",
         ) { snapshot ->

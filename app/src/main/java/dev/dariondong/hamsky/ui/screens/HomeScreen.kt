@@ -1,6 +1,7 @@
 package dev.dariondong.hamsky.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -391,8 +392,14 @@ private fun HeroCard(
         AnimatedContent(
             targetState = state,
             transitionSpec = {
-                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 8 }) togetherWith
-                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 8 })
+                (
+                    fadeIn(tween(180, delayMillis = 140)) +
+                        slideInVertically(tween(180, delayMillis = 140)) { it / 8 }
+                    ) togetherWith
+                    (
+                        fadeOut(tween(140)) +
+                            slideOutVertically(tween(140)) { -it / 8 }
+                        ) using SizeTransform(clip = true)
             },
             label = "hero-pass-state",
         ) { snapshot ->
