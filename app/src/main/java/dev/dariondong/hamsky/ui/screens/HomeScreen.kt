@@ -415,6 +415,7 @@ private fun HeroCard(
                 targetPass != null -> "下一场过境"
                 else -> "静候下一颗卫星"
             }
+            Column(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -514,6 +515,7 @@ private fun HeroCard(
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
+            }
             }
         }
     }
