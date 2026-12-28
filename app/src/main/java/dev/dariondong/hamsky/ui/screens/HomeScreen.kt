@@ -468,7 +468,7 @@ private fun HeroCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = clockCountdownText(pass.aosMs, now),
-                    color = QqBlue,
+                    color = QqGreen,
                     fontSize = 34.sp,
                     lineHeight = 36.sp,
                     fontFamily = FontFamily.Monospace,
@@ -535,7 +535,7 @@ private fun ActivePassHeroRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = remainingClockText(now, pass.losMs),
-                color = QqBlue,
+                color = QqGreen,
                 fontSize = 26.sp,
                 lineHeight = 28.sp,
                 fontFamily = FontFamily.Monospace,
