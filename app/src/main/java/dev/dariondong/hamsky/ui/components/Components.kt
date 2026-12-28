@@ -89,6 +89,7 @@ import dev.dariondong.hamsky.ui.AppTab
 import dev.dariondong.hamsky.ui.theme.QqAmber
 import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqGreen
+import dev.dariondong.hamsky.util.relativeText
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.activityShortLabel
 import dev.dariondong.hamsky.util.clockText
@@ -779,6 +780,12 @@ fun PassCard(
                     if (pass.hasSstv) {
                         Spacer(Modifier.width(4.dp))
                         QqTag("SSTV", QqViolet)
+                    }
+                    pass.latestHeardMs?.let { heard ->
+                        if (nowMs - heard <= 24 * 60 * 60 * 1000L) {
+                            Spacer(Modifier.width(4.dp))
+                            QqTag("${heard.relativeText(nowMs)}听到", QqGreen)
+                        }
                     }
                     if (inProgress) {
                         Spacer(Modifier.width(4.dp))

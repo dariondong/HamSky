@@ -535,6 +535,15 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                 ?: catalogRows.mapNotNull { parseIsoToMs(it.latestObservationTime) ?: parseIsoToMs(it.latestReportedTime) }
                     .maxOrNull()
             val recentReports = satReports.filter { now - it.second <= ACTIVITY_WINDOW_MS }
+            val latestHeardMs = listOfNotNull(
+                satReports.firstOrNull {
+                    it.first.report == "Heard" || it.first.report == "Crew Active"
+                }?.second,
+                recentSummary
+                    .filter { it.status == "Heard" || it.status == "Crew Active" }
+                    .mapNotNull { it.latestReportMs }
+                    .maxOrNull(),
+            ).maxOrNull()
             val recentSummary = summaryByNorad[norad].orEmpty()
             val hasCrew = recentReports.any { it.first.report == "Crew Active" } ||
                 recentSummary.any { it.status == "Crew Active" && it.reportCount > 0 }
@@ -607,6 +616,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
                 transmitters = tx,
                 activity = activity,
                 recentHeardCount = recentHeardCount,
+                latestHeardMs = latestHeardMs,
                 reportModes = catalogRows
                     .filter { it.apiName.isNotBlank() }
                     .map { AmsatReportMode(it.apiName, it.displayName.ifBlank { it.apiName }) }

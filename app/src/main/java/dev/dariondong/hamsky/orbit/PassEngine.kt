@@ -89,6 +89,7 @@ object PassEngine {
                     downlinkHz = primary?.downlinkHz,
                     hasSstv = info.isSstv,
                     isHighOrbit = info.omm.meanMotion < 11.25,
+                    latestHeardMs = info.latestHeardMs,
                 )
             }
         }

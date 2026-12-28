@@ -79,6 +79,7 @@ import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.clockCountdownText
 import dev.dariondong.hamsky.util.remainingClockText
+import dev.dariondong.hamsky.util.relativeText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.durationText
 import dev.dariondong.hamsky.util.elevationText
@@ -448,6 +449,12 @@ private fun HeroCard(
                         QqTag("SSTV", QqViolet)
                         Spacer(Modifier.width(6.dp))
                     }
+                    targetPass?.latestHeardMs?.let { heard ->
+                        if (now - heard <= 24 * 60 * 60 * 1000L) {
+                            QqTag("${heard.relativeText(now)}听到", QqGreen)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                    }
                 }
             }
 
@@ -569,6 +576,12 @@ private fun ActivePassHeroRow(
             if (pass.hasSstv) {
                 Spacer(Modifier.width(6.dp))
                 QqTag("SSTV", QqViolet)
+            }
+            pass.latestHeardMs?.let { heard ->
+                if (now - heard <= 24 * 60 * 60 * 1000L) {
+                    Spacer(Modifier.width(6.dp))
+                    QqTag("${heard.relativeText(now)}听到", QqGreen)
+                }
             }
         }
         Text(

@@ -144,6 +144,7 @@ data class SatInfo(
     val activity: ActivityLevel,
     val recentHeardCount: Int = 0,
     val reportModes: List<AmsatReportMode> = emptyList(),
+    val latestHeardMs: Long? = null,
 ) {
     val isActive: Boolean get() = activity == ActivityLevel.HEARD || activity == ActivityLevel.CREW
     val isSstv: Boolean get() = transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }
@@ -214,6 +215,7 @@ data class PassWindow(
     val downlinkHz: Long?,
     val hasSstv: Boolean = false,
     val isHighOrbit: Boolean = false,
+    val latestHeardMs: Long? = null,
 ) {
     val durationMs: Long get() = (losMs - aosMs).coerceAtLeast(0L)
     val key: String get() = "$noradId:$aosMs"

@@ -141,3 +141,6 @@ Barlow Condensed Bold is used for countdowns and the desk clock. Barlow Condense
 
 
 Home/desk-clock pass cards use a small fade/slide transition at AOS/LOS, and list cards use Compose item animations. Muted pass state is per NORAD+AOS.
+
+
+Pass cards now show a green recent-heard tag such as “12 分钟前听到” when the latest Heard/Crew Active report is within 24 hours.
