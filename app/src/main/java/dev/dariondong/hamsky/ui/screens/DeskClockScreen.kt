@@ -232,13 +232,6 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "HAMSKY · 业余卫星 3D 跟踪",
-                        color = DeskMuted.copy(alpha = 0.5f),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.2.sp,
-                    )
                 }
                 }
             }

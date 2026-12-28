@@ -376,13 +376,7 @@ private fun HeroCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (activeNow) QqGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (activeNow) {
-                    Text(
-                        text = "关注卫星正在同时过境",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
+                if (!activeNow) {
                     Text(
                         text = when {
                             pass != null -> pass.satelliteName
