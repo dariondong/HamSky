@@ -308,7 +308,16 @@ fun SectionHeader(
 }
 
 @Composable
-fun SatelliteBadge(noradId: Int, size: Dp = 46.dp, modifier: Modifier = Modifier) {
+fun SatelliteBadge(
+    noradId: Int,
+    name: String,
+    size: Dp = 46.dp,
+    modifier: Modifier = Modifier,
+) {
+    val initials = remember(name) {
+        name.filter { it.isLetterOrDigit() }.take(2).uppercase().ifBlank { "SAT" }
+    }
+    val fontSize = with(LocalDensity.current) { (size.value * 0.31f).sp }
     Box(
         modifier = modifier
             .size(size)
@@ -316,11 +325,13 @@ fun SatelliteBadge(noradId: Int, size: Dp = 46.dp, modifier: Modifier = Modifier
             .background(avatarColor(noradId)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_satellite),
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.56f),
+        Text(
+            text = initials,
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize,
+            ),
         )
     }
 }
@@ -700,7 +711,7 @@ fun SatelliteRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            SatelliteBadge(sat.noradId, size = 44.dp)
+            SatelliteBadge(sat.noradId, sat.name, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {

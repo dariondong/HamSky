@@ -217,13 +217,20 @@ class RssRepository(context: Context) {
             .replace(Regex("(?i)<br\\s*/?>"), " ")
             .replace(Regex("(?i)</(p|div|li|tr|h[1-6])>"), " ")
             .replace(Regex("(?i)<li[^>]*>"), "• ")
-        val text = if (Build.VERSION.SDK_INT >= 24) {
+            .replace(Regex("(?is)<a[^>]*class=[\"']read-more[\"'][^>]*>.*?</a>"), " ")
+        val decoded = if (Build.VERSION.SDK_INT >= 24) {
             Html.fromHtml(spacedHtml, Html.FROM_HTML_MODE_LEGACY).toString()
         } else {
             @Suppress("DEPRECATION")
             Html.fromHtml(spacedHtml).toString()
         }
-        return text.replace(Regex("\\s+"), " ").trim()
+        // Some WordPress excerpts (notably AMSAT) concatenate the issue number
+        // and the date, e.g. "ANS-361December 27". Restore that word boundary.
+        return decoded
+            .replace(Regex("(?<=\\d)(?=[A-Z][a-z])"), " ")
+            .replace(Regex("\\s*\\*\\s*"), " • ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
     private fun parseDate(raw: String): Long? {

@@ -231,7 +231,7 @@ private fun DetailHero(sat: SatInfo) {
     val uriHandler = LocalUriHandler.current
     SoftCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SatelliteBadge(sat.noradId, size = 60.dp)
+            SatelliteBadge(sat.noradId, sat.name, size = 60.dp)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(

@@ -30,24 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.List
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -79,7 +61,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -208,7 +189,6 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 ToggleRow(
                     title = "过境提醒",
-                    icon = Icons.Outlined.Notifications,
                     subtitle = "关注卫星过境前和开始时发系统通知",
                     checked = settings.notifyEnabled,
                     onCheckedChange = onSetNotifyEnabled,
@@ -216,7 +196,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "提醒范围",
-                    icon = Icons.Outlined.Person,
                     subtitle = "哪些卫星会触发提醒",
                     value = scopeLabel(settings.notifyScope),
                     onClick = { showScope = true },
@@ -224,7 +203,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "提前提醒",
-                    icon = Icons.Outlined.DateRange,
                     subtitle = "到达地平线之前多久",
                     value = if (settings.leadMinutes == 0) "仅开始时" else "${settings.leadMinutes} 分钟",
                     onClick = { showLead = true },
@@ -232,7 +210,6 @@ fun MeScreen(
                 CardDivider()
                 ToggleRow(
                     title = "开始时再提醒",
-                    icon = Icons.Outlined.PlayArrow,
                     subtitle = "AOS 时再发一条「正在过境」",
                     checked = settings.notifyAtStart,
                     onCheckedChange = onSetNotifyAtStart,
@@ -240,7 +217,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "最低仰角",
-                    icon = Icons.Outlined.KeyboardArrowUp,
                     subtitle = "低于此仰角的过境不显示也不提醒",
                     value = "${settings.minElevation}°",
                     onClick = { showElevation = true },
@@ -248,7 +224,6 @@ fun MeScreen(
                 CardDivider()
                 ToggleRow(
                     title = "听况通知",
-                    icon = Icons.Outlined.Email,
                     subtitle = "关注的卫星出现新的听到报告时提醒",
                     checked = settings.notifyActivity,
                     onCheckedChange = onSetNotifyActivity,
@@ -256,7 +231,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "通知权限",
-                    icon = Icons.Outlined.Lock,
                     subtitle = "Android 系统级通知开关",
                     value = if (permissions.notificationsEnabled) "已允许" else "未允许",
                     valueColor = if (permissions.notificationsEnabled) QqGreen else QqRed,
@@ -265,7 +239,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "精确闹钟",
-                    icon = Icons.Outlined.Notifications,
                     subtitle = "未允许时提醒可能被系统延后",
                     value = if (permissions.exactAlarmsAllowed) "已允许" else "可能延迟",
                     valueColor = if (permissions.exactAlarmsAllowed) QqGreen else QqAmber,
@@ -274,7 +247,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "发送测试通知",
-                    icon = Icons.Outlined.Send,
                     value = "发送",
                     valueColor = QqBlue,
                     onClick = onTestNotification,
@@ -290,7 +262,6 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "位置",
-                    icon = Icons.Outlined.LocationOn,
                     subtitle = "${settings.locationLabel} · ${grid} · ${String.format(Locale.US, "%.4f, %.4f", settings.observerLat, settings.observerLon)}",
                     value = "修改",
                     onClick = { showLocation = true },
@@ -298,7 +269,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "呼号",
-                    icon = Icons.Outlined.Person,
                     subtitle = "显示在首页和 AI 研判中",
                     value = settings.callsign.ifBlank { "未设置" },
                     onClick = { showCallsign = true },
@@ -306,7 +276,6 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "海拔",
-                    icon = Icons.Outlined.KeyboardArrowUp,
                     subtitle = "用于过境仰角计算",
                     value = "${settings.observerAltM.roundToInt()} m",
                 )
@@ -321,7 +290,6 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "AI 接口",
-                    icon = Icons.Outlined.Settings,
                     subtitle = if (settings.aiApiKey.isBlank()) {
                         "OpenAI 兼容接口"
                     } else {
@@ -335,7 +303,6 @@ fun MeScreen(
                     CardDivider()
                     SettingRow(
                         title = "AI 简报",
-                        icon = Icons.Outlined.List,
                         subtitle = "${settings.aiBriefingAtMs.dateTimeText()} 生成",
                         value = "清除",
                         valueColor = QqRed,
@@ -353,7 +320,6 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "刷新公开数据",
-                    icon = Icons.Outlined.Refresh,
                     subtitle = if (ui.fromBundledSeed) "尚未联网更新" else null,
                     value = if (ui.refreshing) "刷新中…" else "立即刷新",
                     valueColor = QqBlue,
@@ -362,25 +328,21 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "轨道数据",
-                    icon = Icons.Outlined.Star,
                     value = fetchTime(ui.gpFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "活动数据",
-                    icon = Icons.Outlined.Notifications,
                     value = fetchTime(ui.activityFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "频率数据",
-                    icon = Icons.Outlined.Call,
                     value = fetchTime(ui.txFetchedAtMs),
                 )
                 CardDivider()
                 SettingRow(
                     title = "星历时间",
-                    icon = Icons.Outlined.DateRange,
                     value = if (ui.orbitalEpochMs > 0) ui.orbitalEpochMs.dateTimeText() else "—",
                 )
             }
@@ -394,7 +356,6 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "HamSky",
-                    icon = Icons.Outlined.Home,
                     subtitle = "把下一颗卫星，放进你的通知栏",
                     value = "v${BuildConfig.VERSION_NAME}",
                     onClick = { uriHandler.openUri(BuildConfig.GITHUB_URL) },
@@ -402,14 +363,12 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "数据来源",
-                    icon = Icons.Outlined.Info,
                     subtitle = "CelesTrak · AMSAT · SatNOGS · Natural Earth",
                     value = "公开数据",
                 )
                 CardDivider()
                 SettingRow(
                     title = "开源",
-                    icon = Icons.Outlined.Share,
                     subtitle = "构建、问题反馈与更新",
                     value = "GitHub",
                     onClick = { uriHandler.openUri(BuildConfig.GITHUB_URL) },
@@ -568,7 +527,6 @@ private fun ToggleRow(
     subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    icon: ImageVector? = null,
 ) {
     Row(
         modifier = Modifier
@@ -577,15 +535,6 @@ private fun ToggleRow(
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(21.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             if (!subtitle.isNullOrBlank()) {
@@ -614,7 +563,6 @@ private fun SettingRow(
     value: String? = null,
     valueColor: Color? = null,
     onClick: (() -> Unit)? = null,
-    icon: ImageVector? = null,
 ) {
     Row(
         modifier = Modifier
@@ -623,15 +571,6 @@ private fun SettingRow(
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(21.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             if (!subtitle.isNullOrBlank()) {
