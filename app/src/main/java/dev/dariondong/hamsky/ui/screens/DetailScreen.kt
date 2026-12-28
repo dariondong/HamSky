@@ -81,6 +81,7 @@ import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.dopplerShiftHz
+import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.formatFrequencyNarrow
 import dev.dariondong.hamsky.util.latLonToMaidenhead
