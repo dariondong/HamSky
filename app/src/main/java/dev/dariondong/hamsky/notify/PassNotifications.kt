@@ -71,6 +71,7 @@ class PassAlarmScheduler(context: Context) {
     private val alarmManager = appContext.getSystemService(AlarmManager::class.java)
     private val prefs = appContext.getSharedPreferences("hamsky_alarms", Context.MODE_PRIVATE)
 
+    @Synchronized
     fun reschedule(passes: List<PassWindow>, settings: UserSettings) {
         cancelAll()
         if (!settings.notifyEnabled || alarmManager == null) return
@@ -125,6 +126,7 @@ class PassAlarmScheduler(context: Context) {
             .apply()
     }
 
+    @Synchronized
     fun cancelAll() {
         val ids = readIds()
         for (id in ids) {

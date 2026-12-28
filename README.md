@@ -20,6 +20,10 @@
 
 ## 界面
 
+| 星空 | 过境 | 动态 | 我的 |
+|---|---|---|---|
+| ![星空](docs/screenshots/home.png) | ![过境](docs/screenshots/passes.png) | ![动态](docs/screenshots/feed.png) | ![我的](docs/screenshots/me.png) |
+
 参考 QQ 的蓝白配色、大圆角卡片、胶囊标签与底部四栏导航；所有图标为 Material Icons 或项目自绘，不使用腾讯素材。本项目与腾讯、AMSAT、SatNOGS、CelesTrak 均无隶属关系。
 
 ## 下载
@@ -64,7 +68,7 @@ app/src/main/java/dev/dariondong/hamsky/
 
 推送到 `main`、PR 或手动运行会执行测试并产出 APK；推送 `v*` 标签会创建 GitHub Release。
 
-工作流：[.github/workflows/android.yml](.github/workflows/android.yml)
+工作流：[.github/workflows/android.yml](.github/workflows/android.yml)。可选的手动模拟器冒烟测试：[.github/workflows/emulator-smoke.yml](.github/workflows/emulator-smoke.yml)（安装 APK、启动、切换页面并截图）。
 
 发布签名通过仓库 Secrets 提供：
 
