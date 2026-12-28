@@ -643,7 +643,7 @@ class SatelliteRepository(context: Context, private val settingsStore: SettingsS
         private const val SATNOGS_TX_URL = "https://db.satnogs.org/api/transmitters/?alive=true"
         private const val SATNOGS_TLE_URL = "https://db.satnogs.org/api/tle/?format=json"
         private const val SPACE_TRACK_LOGIN_URL = "https://www.space-track.org/ajaxauth/login"
-        private const val SPACE_TRACK_GP_URL = "https://www.space-track.org/basicspacedata/query/class/gp/NORAD_CAT_ID"
+        private const val SPACE_TRACK_GP_URL = "https://www.space-track.org/basicspacedata/query/class/gp/decay_date/null-val/epoch/%3Enow-10/NORAD_CAT_ID"
         private const val AMSAT_SUBMIT_REPORT_URL = "https://status.amsat.org/api/v1/reports.php"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 

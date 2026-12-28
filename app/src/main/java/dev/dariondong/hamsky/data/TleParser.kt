@@ -70,7 +70,7 @@ fun parseTleSet(text: String): List<OrbitMeanElementsMessage> {
     while (index + 1 < lines.size) {
         val line1 = lines[index]
         val line2 = lines[index + 1]
-        if (line1.startsWith("1 ") && line2.startsWith("2 ")) {
+        if (line1.length >= 7 && line1.startsWith("1 ") && line2.startsWith("2 ")) {
             val name = lines.getOrNull(index - 1)
                 ?.takeIf { !it.startsWith("1 ") && !it.startsWith("2 ") }
                 .orEmpty()
