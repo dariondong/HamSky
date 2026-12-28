@@ -15,7 +15,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -305,13 +304,13 @@ class SatelliteRepository(context: Context) {
             val recentReports = satReports.filter { now - it.second <= ACTIVITY_WINDOW_MS }
             val recentSummary = summaryByNorad[norad].orEmpty()
             val hasCrew = recentReports.any { it.first.report == "Crew Active" } ||
-                recentSummary.any { it.report == "Crew Active" && it.reportCount > 0 }
+                recentSummary.any { it.status == "Crew Active" && it.reportCount > 0 }
             val hasHeard = recentReports.any { it.first.report == "Heard" } ||
-                recentSummary.any { it.report == "Heard" && it.reportCount > 0 }
+                recentSummary.any { it.status == "Heard" && it.reportCount > 0 }
             val hasTelemetry = recentReports.any { it.first.report == "Telemetry Only" } ||
-                recentSummary.any { it.report == "Telemetry Only" && it.reportCount > 0 }
+                recentSummary.any { it.status == "Telemetry Only" && it.reportCount > 0 }
             val hasNotHeard = recentReports.any { it.first.report == "Not Heard" } ||
-                recentSummary.any { it.report == "Not Heard" && it.reportCount > 0 }
+                recentSummary.any { it.status == "Not Heard" && it.reportCount > 0 }
             val activity = when {
                 hasCrew -> ActivityLevel.CREW
                 hasHeard -> ActivityLevel.HEARD
@@ -320,7 +319,7 @@ class SatelliteRepository(context: Context) {
                 else -> ActivityLevel.UNKNOWN
             }
             val recentHeardCount = recentSummary
-                .filter { it.report == "Heard" || it.report == "Crew Active" }
+                .filter { it.status == "Heard" || it.status == "Crew Active" }
                 .sumOf { it.reportCount }
                 .coerceAtLeast(0)
 
