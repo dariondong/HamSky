@@ -216,6 +216,14 @@ if scroll_and_tap "发送测试通知"; then
   sleep 1
 fi
 
+# Landscape desk clock mode (launched directly by activity name).
+adb shell am start -n dev.dariondong.hamsky/.DeskClockActivity
+sleep 5
+shot 09-desk-clock.png
+capture_ui screens/ui-desk-clock.xml
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 # Runtime evidence.
 adb shell dumpsys alarm > screens/alarms.txt 2>&1 || true
 grep -i "hamsky" screens/alarms.txt | head -20 || true
