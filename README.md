@@ -16,7 +16,7 @@
 - 过境预测：过境列表、后台任务和通知只为已在卫星库关注的卫星计算未来 48 小时 AOS / TCA / LOS、最高仰角与持续时间；打开卫星详情时只为当前这一颗临时计算，不进入过境列表，也不会对全球卫星库全量计算
 - 过境：只列出从卫星库关注的卫星；低轨部分顶部“正在过境”只显示一颗，之后按今天/明天/后天分组；关注的高轨卫星单独放在“高轨卫星”分类，不当成普通过境；页头与空状态提供“添加卫星”入口，直接打开卫星库关注
 - 实时通知：过境前 5/10/15/30 分钟、过境开始时推送；可在「我的 → 实时提醒」开关“实时通知”，关注卫星正在过境时显示一条 Android 实时活动/常驻进度通知（倒计时、仰角、频率，Android 16 支持 Live Updates），并提供 90 秒预览；关注的卫星出现新听况时提醒；支持发送测试通知
-- 卫星地图：离线世界地图、星下点轨迹、覆盖足迹、Maidenhead 网格、我的网格与收听报告网格
+- 卫星地图：离线世界地图、星下点轨迹、覆盖足迹、Maidenhead 网格、我的网格与收听报告网格；轨道按 CelesTrak、AMSAT、SatNOGS TLE 的最新历元合并，修复 IO-86/LAPAN-A2 这类 CelesTrak 缺轨卫星使用过期 AMSAT 轨道造成的当前位置偏差
 - 卫星详情：实时天空图、方位/仰角/距离、下行多普勒、发射机列表、过境预报、公开听况，以及提交 AMSAT 收听报告；详情页点“加入日程”弹出具体过境列表供选择，避免每张卡都塞按钮
 - RSS 订阅：只保留 AMSAT、AMSAT-UK 的卫星资讯，移除 ARRL 综合新闻；可逐条调用已配置的 AI 翻译标题和摘要
 - 推荐跟踪：只列出有近期听况、已关注或 AI 标记的低轨卫星（排除地球静止/高轨），显示频率、跟踪按钮和 AI 标记；未关注的卫星不再为了推荐而计算过境
@@ -50,7 +50,7 @@
 | [CelesTrak GP](https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=json) | 全球活跃卫星、业余、气象、空间站、立方星轨道根数（OMM） |
 | [AMSAT GP](https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json) | AMSAT 官方轨道根数，补全卫星库 |
 | [AMSAT Satellite Status API](https://www.amsat.org/status/api/v1/docs.php) | 卫星状态、听况报告与汇总；公开提交收听报告 |
-| [SatNOGS DB](https://db.satnogs.org/) | 活跃发射机频率与模式 |
+| [SatNOGS DB](https://db.satnogs.org/) | 活跃发射机频率与模式；CelesTrak/AMSAT 缺轨或过期时补充更新的 TLE |
 | [Natural Earth](https://www.naturalearthdata.com/) | 离线世界陆地轮廓（1:110m） |
 | [AMSAT](https://www.amsat.org/feed/) / [AMSAT-UK](https://amsat-uk.org/feed/) | 卫星 RSS 资讯订阅 |
 

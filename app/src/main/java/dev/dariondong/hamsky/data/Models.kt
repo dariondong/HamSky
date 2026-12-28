@@ -33,6 +33,15 @@ data class AmsatGpName(
 )
 
 @Serializable
+data class SatnogsTleItem(
+    @SerialName("tle0") val tle0: String = "",
+    @SerialName("tle1") val tle1: String = "",
+    @SerialName("tle2") val tle2: String = "",
+    @SerialName("norad_cat_id") val noradCatId: Int? = null,
+    @SerialName("updated") val updated: String? = null,
+)
+
+@Serializable
 data class AmsatReportsResponse(
     val data: List<AmsatReportItem> = emptyList(),
 )

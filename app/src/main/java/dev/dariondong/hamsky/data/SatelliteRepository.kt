@@ -87,12 +87,14 @@ class SatelliteRepository(context: Context) {
             val lastGp = dataPrefs.getLong(KEY_LAST_GP, 0L)
             val lastAmsat = dataPrefs.getLong(KEY_LAST_AMSAT, 0L)
             val lastTx = dataPrefs.getLong(KEY_LAST_TX, 0L)
+            val lastTle = dataPrefs.getLong(KEY_LAST_TLE, 0L)
 
             val gpDue = if (force) now - lastGp >= GP_MIN_INTERVAL_MS else now - lastGp >= GP_TTL_MS
             val amsatDue = if (force) now - lastAmsat >= AMSAT_MIN_INTERVAL_MS else now - lastAmsat >= AMSAT_TTL_MS
             val txDue = if (force) now - lastTx >= TX_MIN_INTERVAL_MS else now - lastTx >= TX_TTL_MS
+            val tleDue = if (force) now - lastTle >= TLE_MIN_INTERVAL_MS else now - lastTle >= TLE_TTL_MS
 
-            if (!gpDue && !amsatDue && !txDue) {
+            if (!gpDue && !amsatDue && !txDue && !tleDue) {
                 return@withLock RefreshResult(throttled = force)
             }
 
@@ -111,6 +113,7 @@ class SatelliteRepository(context: Context) {
                     add(FetchTarget("summary.json", AMSAT_SUMMARY_URL, "活动"))
                 }
                 if (txDue) add(FetchTarget("transmitters.json", SATNOGS_TX_URL, "发射机"))
+                if (tleDue) add(FetchTarget("tles.json", SATNOGS_TLE_URL, "轨道"))
             }
 
             val outcomes = coroutineScope {
@@ -125,6 +128,7 @@ class SatelliteRepository(context: Context) {
             var reportsOk = false
             var amsatAnyOk = false
             var txOk = false
+            var tleOk = false
 
             for (outcome in outcomes) {
                 val body = outcome.body
@@ -134,6 +138,10 @@ class SatelliteRepository(context: Context) {
                         when (outcome.name) {
                             "gp.json", "gp_amsat.json", "gp_weather.json", "gp_stations.json", "gp_cubesat.json", "gp_active.json" -> {
                                 gpOk = true
+                                updatedSources += "轨道"
+                            }
+                            "tles.json" -> {
+                                tleOk = true
                                 updatedSources += "轨道"
                             }
                             "reports.json" -> { reportsOk = true; amsatAnyOk = true; updatedSources += "活动" }
@@ -153,6 +161,7 @@ class SatelliteRepository(context: Context) {
             if (amsatAnyOk) editor.putLong(KEY_LAST_AMSAT, now)
             if (reportsOk) editor.putLong(KEY_LAST_REPORTS, now)
             if (txOk) editor.putLong(KEY_LAST_TX, now)
+            if (tleOk) editor.putLong(KEY_LAST_TLE, now)
             editor.apply()
             _snapshot.value = buildSnapshot()
             RefreshResult(
@@ -300,6 +309,8 @@ class SatelliteRepository(context: Context) {
         val stationsGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_stations.json"))
         val cubesatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_cubesat.json"))
         val activeGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_active.json"))
+        val satnogsTles = decode<List<SatnogsTleItem>>(json, readSource("tles.json"))
+            .mapNotNull { it.toOrbitMeanElements() }
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
@@ -310,7 +321,7 @@ class SatelliteRepository(context: Context) {
         // distribution. Duplicate NORAD ids keep whichever element set has the
         // newer epoch. This keeps the library usable for objects that are no
         // longer listed in CelesTrak's amateur group, including 6-digit ids.
-        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp)
+        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp + satnogsTles)
             .filter { it.noradCatId > 0 }
             .groupBy { it.noradCatId.toInt() }
         val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
@@ -511,6 +522,7 @@ class SatelliteRepository(context: Context) {
         private const val AMSAT_REPORTS_URL = "https://www.amsat.org/status/api/v1/reports.php?hours=24&limit=100"
         private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"
         private const val SATNOGS_TX_URL = "https://db.satnogs.org/api/transmitters/?alive=true"
+        private const val SATNOGS_TLE_URL = "https://db.satnogs.org/api/tle/?format=json"
         private const val AMSAT_SUBMIT_REPORT_URL = "https://status.amsat.org/api/v1/reports.php"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
@@ -520,11 +532,14 @@ class SatelliteRepository(context: Context) {
         private const val AMSAT_MIN_INTERVAL_MS = 5 * 60 * 1000L
         private const val TX_TTL_MS = 7 * 24 * 60 * 60 * 1000L
         private const val TX_MIN_INTERVAL_MS = 60 * 60 * 1000L
+        private const val TLE_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val TLE_MIN_INTERVAL_MS = 15 * 60 * 1000L
         private const val ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000L
 
         private const val KEY_LAST_GP = "last_gp_fetch"
         private const val KEY_LAST_AMSAT = "last_amsat_fetch"
         private const val KEY_LAST_REPORTS = "last_reports_fetch"
         private const val KEY_LAST_TX = "last_tx_fetch"
+        private const val KEY_LAST_TLE = "last_tle_fetch"
     }
 }
