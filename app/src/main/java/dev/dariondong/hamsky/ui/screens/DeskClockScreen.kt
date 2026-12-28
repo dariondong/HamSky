@@ -280,17 +280,14 @@ fun DeskClockScreen(onClose: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(22.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Surface(
-                modifier = Modifier.weight(0.335f).fillMaxHeight(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.outlineVariant),
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(0.335f)
+                    .fillMaxHeight()
+                    .padding(start = 26.dp, top = 22.dp, end = 8.dp, bottom = 22.dp),
             ) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp),
-                ) {
-                    val clockSize = (maxWidth.value / 5.1f).coerceIn(34f, 112f).sp
-                    Column(modifier = Modifier.fillMaxSize()) {
+                val clockSize = (maxWidth.value / 5.1f).coerceIn(34f, 112f).sp
+                Column(modifier = Modifier.fillMaxSize()) {
                         Text(
                             text = callsign,
                             color = colors.primary,
@@ -304,7 +301,7 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = clock,
-                            color = colors.onSurface,
+                            color = colors.onBackground,
                             fontSize = clockSize,
                             lineHeight = (clockSize.value * 1.05f).sp,
                             fontFamily = FontFamily.Monospace,
@@ -314,18 +311,17 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = date,
-                            color = colors.onSurfaceVariant,
+                            color = colors.onBackground.copy(alpha = 0.68f),
                             fontSize = 18.sp,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = locationText,
-                            color = colors.onSurfaceVariant,
+                            color = colors.onBackground.copy(alpha = 0.52f),
                             fontSize = 13.sp,
                         )
                     }
                 }
-            }
             Surface(
                 modifier = Modifier.weight(0.665f).fillMaxHeight(),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -350,7 +346,7 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 18.dp, bottom = 18.dp)
-                            .width(350.dp),
+                            .width(330.dp),
                     )
                 }
             }
@@ -601,7 +597,7 @@ private fun DeskEarth(
                 .pointerInput(focusSatellite?.noradId) {
                     var dragLon = 0.0
                     var dragLat = 0.0
-                    val radiusPx = max(1f, min(size.width, size.height) * 0.415f)
+                    val radiusPx = max(1f, min(size.width, size.height) * 0.37f)
                     detectDragGestures(
                         onDragStart = { _ ->
                             val center = manual.value ?: latestBase.value
@@ -618,8 +614,8 @@ private fun DeskEarth(
                     )
                 },
         ) {
-            val radius = min(size.width, size.height) * 0.415f
-            val center = Offset(size.width * 0.50f, size.height * 0.44f)
+            val radius = min(size.width, size.height) * 0.37f
+            val center = Offset(size.width * 0.50f, size.height * 0.43f)
             val centerLon = baseCenter.lon
             val centerLat = baseCenter.lat
             if (earthShader != null && earthBitmap != null) {
@@ -636,6 +632,11 @@ private fun DeskEarth(
                     brush = ShaderBrush(earthShader),
                     topLeft = Offset.Zero,
                     size = size,
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = if (dark) 0.035f else 0.07f),
+                    radius = radius,
+                    center = center,
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -714,7 +715,7 @@ private fun DeskEarth(
                     )
                     drawSatelliteModel(
                         center = point,
-                        scale = radius * 0.038f,
+                        scale = radius * 0.082f,
                         yaw = (frameMs / 1000.0 * 0.7).toFloat(),
                     )
                 }
