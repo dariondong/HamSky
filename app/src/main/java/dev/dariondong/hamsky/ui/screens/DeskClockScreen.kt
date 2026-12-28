@@ -264,11 +264,6 @@ fun DeskClockScreen(onClose: () -> Unit) {
         zdt.format(DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA))
     }
     val callsign = settings.callsign.trim().uppercase().ifBlank { "HAMSKY" }
-    val locationText = if (settings.locationSource == "unset") {
-        "等待设置位置"
-    } else {
-        settings.locationLabel
-    }
     val colors = MaterialTheme.colorScheme
 
     Box(
@@ -277,58 +272,47 @@ fun DeskClockScreen(onClose: () -> Unit) {
             .background(colors.background),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(22.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BoxWithConstraints(
                 modifier = Modifier
-                    .weight(0.335f)
+                    .weight(0.34f)
                     .fillMaxHeight()
-                    .padding(start = 26.dp, top = 22.dp, end = 8.dp, bottom = 22.dp),
+                    .padding(top = 12.dp, end = 8.dp),
             ) {
                 val clockSize = (maxWidth.value / 5.1f).coerceIn(34f, 112f).sp
                 Column(modifier = Modifier.fillMaxSize()) {
-                        Text(
-                            text = callsign,
-                            color = colors.primary,
-                            fontSize = 30.sp,
-                            letterSpacing = 2.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = clock,
-                            color = colors.onBackground,
-                            fontSize = clockSize,
-                            lineHeight = (clockSize.value * 1.05f).sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Light,
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = date,
-                            color = colors.onBackground.copy(alpha = 0.68f),
-                            fontSize = 18.sp,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = locationText,
-                            color = colors.onBackground.copy(alpha = 0.52f),
-                            fontSize = 13.sp,
-                        )
-                    }
+                    Text(
+                        text = callsign,
+                        color = colors.primary,
+                        fontSize = 28.sp,
+                        letterSpacing = 2.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = clock,
+                        color = colors.onBackground,
+                        fontSize = clockSize,
+                        lineHeight = (clockSize.value * 1.05f).sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Light,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = date,
+                        color = colors.onBackground.copy(alpha = 0.64f),
+                        fontSize = 18.sp,
+                    )
                 }
-            Surface(
-                modifier = Modifier.weight(0.665f).fillMaxHeight(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.outlineVariant),
-            ) {
-                Box(Modifier.fillMaxSize()) {
+            }
+            Column(modifier = Modifier.weight(0.66f).fillMaxHeight()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     DeskEarth(
                         focusSatellite = currentSatellite,
                         displaySatellite = displaySatellite,
@@ -336,19 +320,16 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         observer = observer,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    DeskPassCard(
-                        current = current,
-                        next = next,
-                        now = now,
-                        passesReady = passesReady,
-                        hasLocation = settings.locationSource != "unset",
-                        favoriteCount = settings.favorites.size,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 18.dp, bottom = 18.dp)
-                            .width(330.dp),
-                    )
                 }
+                DeskPassSummary(
+                    current = current,
+                    next = next,
+                    now = now,
+                    passesReady = passesReady,
+                    hasLocation = settings.locationSource != "unset",
+                    favoriteCount = settings.favorites.size,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+                )
             }
         }
         IconButton(
@@ -366,7 +347,7 @@ fun DeskClockScreen(onClose: () -> Unit) {
 }
 
 @Composable
-private fun DeskPassCard(
+private fun DeskPassSummary(
     current: PassWindow?,
     next: PassWindow?,
     now: Long,
@@ -376,124 +357,74 @@ private fun DeskPassCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    Column(
         modifier = modifier,
-        color = colors.surface,
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 3.dp,
+        horizontalAlignment = Alignment.End,
     ) {
-        Column(Modifier.padding(horizontal = 17.dp, vertical = 14.dp)) {
-            when {
-                !passesReady -> {
-                    Text("正在计算", color = colors.primary, fontSize = 11.sp, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("稍候…", color = colors.onSurface, fontSize = 20.sp)
-                    Text("正在计算关注卫星的过境", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                }
-                current != null -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "当前跟踪",
-                            color = colors.primary,
-                            fontSize = 11.sp,
-                            letterSpacing = 1.sp,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text("LIVE", color = Color(0xFF22C55E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = current.satelliteName,
-                        color = colors.onSurface,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "正在过境 · 还剩 ${remainingText(now, current.losMs)}",
-                        color = colors.onSurface.copy(alpha = 0.86f),
-                        fontSize = 14.sp,
-                    )
-                    val radio = listOfNotNull(current.frequencyLabel, current.mode).joinToString(" ")
-                    Text(
-                        text = buildString {
-                            append("最高 ").append(elevationText(current.maxElevation))
-                            if (radio.isNotBlank()) append(" · ").append(radio)
-                        },
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    val fraction = ((now - current.aosMs).toFloat() / current.durationMs.coerceAtLeast(1L))
-                        .coerceIn(0f, 1f)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .background(colors.surfaceVariant, RoundedCornerShape(2.dp)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction)
-                                .height(4.dp)
-                                .background(colors.primary, RoundedCornerShape(2.dp)),
-                        )
-                    }
-                    if (next != null) {
-                        Spacer(Modifier.height(9.dp))
-                        Text(
-                            text = "下一场 ${next.satelliteName} · ${next.aosMs.dayLabel(now)} ${next.aosMs.clockText()}",
-                            color = colors.onSurfaceVariant.copy(alpha = 0.82f),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                next != null -> {
-                    Text("等待过境", color = colors.primary, fontSize = 11.sp, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = next.satelliteName,
-                        color = colors.onSurface,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${countdownText(next.aosMs, now)}开始",
-                        color = colors.onSurface.copy(alpha = 0.86f),
-                        fontSize = 14.sp,
-                    )
-                    Text(
-                        text = "${next.aosMs.dayLabel(now)} ${next.aosMs.clockText()} AOS · 最高 ${elevationText(next.maxElevation)}",
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                else -> {
-                    Text("等待过境", color = colors.primary, fontSize = 11.sp, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text("暂无过境", color = colors.onSurface, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = when {
-                            !hasLocation -> "请先在 HamSky 设置位置"
-                            favoriteCount == 0 -> "请先关注想守听的卫星"
-                            else -> "未来 72 小时没有高于当前最低仰角的过境"
-                        },
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    )
-                }
+        when {
+            !passesReady -> {
+                Text(
+                    text = "正在计算过境",
+                    color = colors.onBackground,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "稍候…",
+                    color = colors.onBackground.copy(alpha = 0.58f),
+                    fontSize = 13.sp,
+                )
+            }
+            current != null -> {
+                Text(
+                    text = current.satelliteName,
+                    color = colors.onBackground,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "正在过境 · 还剩 ${remainingText(now, current.losMs)} · 最高 ${elevationText(current.maxElevation)}",
+                    color = colors.onBackground.copy(alpha = 0.62f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            next != null -> {
+                Text(
+                    text = next.satelliteName,
+                    color = colors.onBackground,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "等待过境 · ${countdownText(next.aosMs, now)}开始 · 最高 ${elevationText(next.maxElevation)}",
+                    color = colors.onBackground.copy(alpha = 0.62f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            else -> {
+                Text(
+                    text = "等待过境",
+                    color = colors.onBackground,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = when {
+                        !hasLocation -> "请先在 HamSky 设置位置"
+                        favoriteCount == 0 -> "请先关注想守听的卫星"
+                        else -> "未来 72 小时没有过境"
+                    },
+                    color = colors.onBackground.copy(alpha = 0.58f),
+                    fontSize = 13.sp,
+                )
             }
         }
     }
