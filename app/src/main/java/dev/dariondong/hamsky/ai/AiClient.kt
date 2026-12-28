@@ -62,7 +62,7 @@ class AiClient {
         summary: String,
     ): RssTranslation {
         val prompt = buildTranslationPrompt(title, summary)
-        val raw = complete(settings, TRANSLATION_SYSTEM_PROMPT, prompt, maxTokens = 500)
+        val raw = complete(settings, TRANSLATION_SYSTEM_PROMPT, prompt, maxTokens = 700)
         val jsonText = raw.substringAfter("{", "").substringBeforeLast("}", "")
         if (jsonText.isBlank()) throw AiException("AI 翻译结果无法解析")
         val obj = runCatching { json.parseToJsonElement("{${jsonText}}").jsonObject }.getOrNull()

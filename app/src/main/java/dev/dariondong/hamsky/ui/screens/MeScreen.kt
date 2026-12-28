@@ -263,7 +263,7 @@ fun MeScreen(
                 CardDivider()
                 SettingRow(
                     title = "呼号",
-                    subtitle = "显示在首页和 AI 研判上下文中",
+                    subtitle = "显示在首页和 AI 研判中",
                     value = settings.callsign.ifBlank { "未设置" },
                     onClick = { showCallsign = true },
                 )
@@ -314,7 +314,7 @@ fun MeScreen(
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
                     title = "刷新公开数据",
-                    subtitle = if (ui.fromBundledSeed) "当前为内置样本" else null,
+                    subtitle = if (ui.fromBundledSeed) "尚未联网更新" else null,
                     value = if (ui.refreshing) "刷新中…" else "立即刷新",
                     valueColor = QqBlue,
                     onClick = onRefresh,
@@ -617,7 +617,7 @@ private fun scopeLabel(scope: NotifyScope): String = when (scope) {
     NotifyScope.ACTIVE -> "关注 + 活跃"
 }
 
-private fun fetchTime(ms: Long): String = if (ms > 0) ms.dateTimeText() else "内置样本"
+private fun fetchTime(ms: Long): String = if (ms > 0) ms.dateTimeText() else "—"
 
 @Composable
 private fun MeDialog(
@@ -730,7 +730,7 @@ private fun CallsignDialog(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "呼号会显示在首页，并作为 AI 研判的台站上下文。",
+            "呼号会显示在首页和 AI 研判中。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -792,7 +792,7 @@ private fun AiDialog(
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Key 仅保存在本机；请求由你的手机直接发往所选服务。",
+                "Key 仅保存在本机。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
