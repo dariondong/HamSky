@@ -17,6 +17,17 @@ The project is not affiliated with or endorsed by any of these projects.
 - Source of orbital elements (OMM JSON) for the amateur-satellite group.
 - CelesTrak data are provided for public use; see CelesTrak's current terms.
 
+## AMSAT GP data
+
+- https://orbdata.amsat.org/gpdata/
+- Source: AMSAT's general perturbations data (JSON), derived from Space-Track.
+- Used to complete the amateur-satellite library.
+
+## Natural Earth
+
+- https://www.naturalearthdata.com/
+- Public-domain 1:110m land outlines, bundled for the offline Canvas map.
+
 ## AMSAT Satellite Status API
 
 - https://www.amsat.org/status/
@@ -24,6 +35,14 @@ The project is not affiliated with or endorsed by any of these projects.
 - Report data: CC BY 4.0 (attribution: AMSAT Satellite Status contributors)
 - API code: Apache-2.0
 - Source of satellite status catalog, recent reports, and summaries.
+
+## RSS news feeds
+
+HamSky displays public RSS items from AMSAT (https://www.amsat.org/feed/),
+AMSAT-UK (https://amsat-uk.org/feed/) and ARRL (https://www.arrl.org/arrl.rss).
+Article titles, summaries, links and trademarks remain those of their respective
+publishers. HamSky does not claim ownership of feed content; AI translations are
+marked in the UI and may be inaccurate.
 
 ## SatNOGS DB
 

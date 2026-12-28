@@ -3,8 +3,8 @@ package dev.dariondong.hamsky.ui.components
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween

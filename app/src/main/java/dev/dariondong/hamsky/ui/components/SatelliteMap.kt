@@ -44,7 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parodison.orbit.core.satellite.toSatellite
+import com.parodison.orbit.core.satellite.model.toSatellite
 import dev.dariondong.hamsky.data.GeoPoint
 import dev.dariondong.hamsky.data.ReportInfo
 import dev.dariondong.hamsky.data.SatInfo
@@ -270,7 +270,7 @@ fun SatelliteMapView(
             if (showLabels) {
                 val chipPaint = Paint().apply {
                     isAntiAlias = true
-                    color = markerText
+                    color = markerText.toArgb()
                     textSize = chipTextSize
                     textAlign = Paint.Align.CENTER
                 }
@@ -384,7 +384,7 @@ private fun DrawScope.drawMaidenheadGrid(
     val paint = Paint().apply {
         isAntiAlias = true
         color = labelColor.copy(alpha = 0.7f).toArgb()
-        textSize = textSize
+        this.textSize = textSize
         textAlign = Paint.Align.CENTER
     }
     val native = drawContext.canvas.nativeCanvas

@@ -8,15 +8,17 @@
 
 ## 功能
 
-- 业余卫星目录：约 100 颗 CelesTrak 业余卫星，支持名称、NORAD 编号、模式与频率搜索
+- 卫星库：合并 CelesTrak 业余组与 AMSAT 官方 GP 数据（约 130+ 颗），支持名称、别名、频率与 NORAD 搜索
+- 卫星卡片：近期听到次数、频率条目数、主模式、下次过境；可按全部 / 已关注 / 有频率库 / 近期听到筛选
 - 过境预测：本地 SGP4/SDP4 推算未来 48 小时 AOS / TCA / LOS、最高仰角与持续时间
-- 过境雷达：按今天 / 明天 / 后天、仅关注、仅活跃筛选，实时标记正在过境的卫星
-- 系统通知：关注卫星在过境前 5/10/15/30 分钟及过境开始时推送；点击通知直接打开卫星详情
-- 活动动态：AMSAT 卫星状态报告、呼号、网格与报告类型；SatNOGS 发射机频率与模式
-- 卫星详情：实时天空图、方位/仰角/距离、下行多普勒修正、发射机列表、过境预报
-- 台站位置：手动经纬度、Maidenhead 网格或前台 GPS 单次定位
-- AI 研判（可选）：联网刷新公开数据后，调用用户配置的 OpenAI 兼容接口生成守听建议
-- 深色模式，Android 8.0+，无广告、无统计 SDK
+- 过境雷达：按日期、关注、活跃筛选，实时标记正在进行中的卫星
+- 实时通知：过境前 5/10/15/30 分钟、过境开始时推送；关注的卫星出现新听况时提醒；支持发送测试通知
+- 卫星地图：离线世界地图、星下点轨迹、覆盖足迹、Maidenhead 网格、我的网格与收听报告网格
+- 卫星详情：实时天空图、方位/仰角/距离、下行多普勒、发射机列表、过境预报、公开听况
+- RSS 订阅：AMSAT、AMSAT-UK、ARRL 资讯；可逐条调用已配置的 AI 翻译标题和摘要
+- AI 研判：联网刷新公开数据后，调用 OpenAI 兼容接口生成守听建议
+- 个性化：可更换头像；手动经纬度、Maidenhead 网格或前台 GPS 单次定位
+- QQ 风格界面与页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
 
 ## 界面
 
@@ -36,6 +38,7 @@
 - WorkManager · AlarmManager · NotificationCompat
 - OkHttp · kotlinx.serialization · kotlinx.coroutines
 - [OrbitCore](https://github.com/Parodison/orbit-core)（SGP4/SDP4）
+- 原生 Canvas 地图（离线 Natural Earth 轮廓，无地图 SDK / API Key）
 - GitHub Actions 构建与发布
 
 ## 数据来源
@@ -43,10 +46,13 @@
 | 数据 | 用途 |
 |---|---|
 | [CelesTrak GP](https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json) | 业余卫星轨道根数（OMM） |
+| [AMSAT GP](https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json) | AMSAT 官方轨道根数，补全卫星库 |
 | [AMSAT Satellite Status API](https://www.amsat.org/status/api/v1/docs.php) | 卫星状态、听况报告与汇总 |
 | [SatNOGS DB](https://db.satnogs.org/) | 活跃发射机频率与模式 |
+| [Natural Earth](https://www.naturalearthdata.com/) | 离线世界陆地轮廓（1:110m） |
+| [AMSAT](https://www.amsat.org/feed/) / [AMSAT-UK](https://amsat-uk.org/feed/) / [ARRL](https://www.arrl.org/arrl.rss) | RSS 资讯订阅 |
 
-轨道、听况和频率数据均缓存到本机；首次启动带离线快照。数据归属与许可见 [NOTICE.md](NOTICE.md)。
+轨道、听况、频率与 RSS 数据均缓存到本机；首次启动带离线快照。数据归属与许可见 [NOTICE.md](NOTICE.md)。
 
 ## 架构
 
@@ -107,8 +113,9 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
 - 过境为 SGP4 规划值，实际通联以卫星信标和现场条件为准
 - 活动状态来自志愿者报告，不代表卫星此刻一定可通联
+- 听况通知使用 WorkManager 约 15 分钟检查一次，并受系统省电策略影响；过境提醒使用精确闹钟
 - Android 省电策略、厂商后台清理或用户强制停止应用可能影响通知
-- AI 分析基于应用已抓取的公开数据，输出可能有误
+- 地图为离线矢量轮廓，不含街道级底图；RSS 内容与翻译结果由外部来源/AI 提供，可能有误
 
 ## 许可
 

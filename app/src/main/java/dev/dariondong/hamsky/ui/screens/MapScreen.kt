@@ -37,7 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.parodison.orbit.core.satellite.toSatellite
+import com.parodison.orbit.core.satellite.model.toSatellite
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.ui.UiState
 import dev.dariondong.hamsky.ui.components.EmptyState
