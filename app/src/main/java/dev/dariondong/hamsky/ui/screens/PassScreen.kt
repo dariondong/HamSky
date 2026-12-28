@@ -170,6 +170,10 @@ fun PassScreen(
                     if (ui.settings.favorites.isEmpty()) "尚未关注" else "已关注 ${ui.settings.favorites.size} 颗",
                     if (ui.settings.favorites.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else QqBlue,
                 )
+                if (highOrbitPasses.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    QqTag("高轨 ${highOrbitPasses.size}", QqBlue)
+                }
             }
         }
 
@@ -197,6 +201,29 @@ fun PassScreen(
                         onClick = { onlyActive = !onlyActive },
                     )
                 }
+            }
+        }
+
+        if (highOrbitPasses.isNotEmpty()) {
+            item(key = "pass-high-header") {
+                Row(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("高轨卫星", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(6.dp))
+                    QqTag("已关注", QqBlue)
+                }
+            }
+            items(highOrbitPasses, key = { "pass-high-${it.noradId}-${it.aosMs}" }) { pass ->
+                PassCard(
+                    pass = pass,
+                    nowMs = now,
+                    isFavorite = true,
+                    onClick = { onOpenSatellite(pass.noradId) },
+                    onToggleFavorite = { onToggleFavorite(pass.noradId) },
+                    aiFlagged = pass.noradId in ui.aiFlaggedNorads,
+                )
             }
         }
 
@@ -281,27 +308,5 @@ fun PassScreen(
             }
         }
 
-        if (highOrbitPasses.isNotEmpty()) {
-            item(key = "pass-high-header") {
-                Row(
-                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("高轨卫星", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(6.dp))
-                    QqTag("已关注", QqBlue)
-                }
-            }
-            items(highOrbitPasses, key = { "pass-high-${it.noradId}-${it.aosMs}" }) { pass ->
-                PassCard(
-                    pass = pass,
-                    nowMs = now,
-                    isFavorite = true,
-                    onClick = { onOpenSatellite(pass.noradId) },
-                    onToggleFavorite = { onToggleFavorite(pass.noradId) },
-                    aiFlagged = pass.noradId in ui.aiFlaggedNorads,
-                )
-            }
-        }
     }
 }
