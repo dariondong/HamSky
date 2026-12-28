@@ -1,6 +1,7 @@
 package dev.dariondong.hamsky.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -66,6 +67,7 @@ import androidx.compose.ui.window.DialogProperties
 import dev.dariondong.hamsky.BuildConfig
 import dev.dariondong.hamsky.data.NotifyScope
 import dev.dariondong.hamsky.data.SettingsStore
+import dev.dariondong.hamsky.DeskClockActivity
 import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.ui.UiState
 import dev.dariondong.hamsky.ui.components.ProfileAvatar
@@ -356,6 +358,18 @@ fun MeScreen(
                     value = if (ui.refreshing) "刷新中…" else "立即刷新",
                     valueColor = QqBlue,
                     onClick = onRefresh,
+                )
+                CardDivider()
+                SettingRow(
+                    title = "桌面时钟模式",
+                    subtitle = "横屏大字时钟 + 3D 地球；过境时聚焦卫星",
+                    value = "打开",
+                    valueColor = QqBlue,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(context, DeskClockActivity::class.java))
+                        }
+                    },
                 )
                 CardDivider()
                 SettingRow(
