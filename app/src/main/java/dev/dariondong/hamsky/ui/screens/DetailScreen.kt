@@ -111,6 +111,7 @@ fun DetailScreen(
     val settings = ui.settings
     val context = LocalContext.current
     var showReport by remember { mutableStateOf(false) }
+    var showPassPicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -225,7 +226,11 @@ fun DetailScreen(
             }
 
             item(key = "detail-pass-title") {
-                SectionHeader("过境预报")
+                SectionHeader(
+                    title = "过境预报",
+                    trailing = if (passesForSat.isNotEmpty()) "加入日程" else null,
+                    onTrailingClick = { showPassPicker = true },
+                )
             }
 
             if (passesForSat.isEmpty()) {
@@ -250,7 +255,6 @@ fun DetailScreen(
                         isFavorite = favorite,
                         onClick = { },
                         onToggleFavorite = { onToggleFavorite(sat.noradId) },
-                        onAddToCalendar = { addPassToCalendar(context, pass) },
                         aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                         showDay = true,
                     )
@@ -275,6 +279,18 @@ fun DetailScreen(
         }
     }
 
+    if (showPassPicker) {
+        PassPickerDialog(
+            passes = passesForSat,
+            nowMs = now,
+            onSelect = { pass ->
+                showPassPicker = false
+                addPassToCalendar(context, pass)
+            },
+            onDismiss = { showPassPicker = false },
+        )
+    }
+
     if (showReport && sat != null) {
         ReportDialog(
             sat = sat,
@@ -284,6 +300,49 @@ fun DetailScreen(
             onDismiss = { showReport = false },
         )
     }
+}
+
+@Composable
+private fun PassPickerDialog(
+    passes: List<PassWindow>,
+    nowMs: Long,
+    onSelect: (PassWindow) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("选择要加入日程的过境") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                passes.forEach { pass ->
+                    TextButton(
+                        onClick = { onSelect(pass) },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockText()}–${pass.losMs.clockText()}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = "最高 ${elevationText(pass.maxElevation)}" +
+                                    (pass.frequencyLabel?.let { " · $it ${pass.mode.orEmpty()}".trimEnd() } ?: ""),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
 }
 
 @Composable
@@ -557,6 +616,9 @@ private fun LiveSkyCard(
             text = line,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

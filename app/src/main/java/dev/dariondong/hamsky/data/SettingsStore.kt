@@ -63,6 +63,7 @@ class SettingsStore(context: Context) {
         minElevation = prefs.getInt(KEY_MIN_ELEVATION, 10),
         notifyEnabled = prefs.getBoolean(KEY_NOTIFY_ENABLED, true),
         notifyAtStart = prefs.getBoolean(KEY_NOTIFY_AT_START, true),
+        liveActivityEnabled = prefs.getBoolean(KEY_LIVE_ACTIVITY, true),
         notifyActivity = prefs.getBoolean(KEY_NOTIFY_ACTIVITY, true),
         notifyScope = runCatching {
             NotifyScope.valueOf(prefs.getString(KEY_NOTIFY_SCOPE, NotifyScope.FOLLOWED.name) ?: "FOLLOWED")
@@ -113,6 +114,10 @@ class SettingsStore(context: Context) {
 
     fun setNotifyAtStart(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_NOTIFY_AT_START, enabled).apply()
+    }
+
+    fun setLiveActivityEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LIVE_ACTIVITY, enabled).apply()
     }
 
     fun setNotifyActivity(enabled: Boolean) {
@@ -185,6 +190,7 @@ class SettingsStore(context: Context) {
         private const val KEY_MIN_ELEVATION = "min_elevation"
         private const val KEY_NOTIFY_ENABLED = "notify_enabled"
         private const val KEY_NOTIFY_AT_START = "notify_at_start"
+        private const val KEY_LIVE_ACTIVITY = "live_activity_enabled"
         private const val KEY_NOTIFY_ACTIVITY = "notify_activity"
         private const val KEY_NOTIFY_SCOPE = "notify_scope"
         private const val KEY_AVATAR_PATH = "avatar_path"

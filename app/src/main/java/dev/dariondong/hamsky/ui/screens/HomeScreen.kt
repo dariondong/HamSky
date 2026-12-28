@@ -217,7 +217,6 @@ fun HomeScreen(
                     isFavorite = pass.noradId in settings.favorites,
                     onClick = { onOpenSatellite(pass.noradId) },
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
-                    onAddToCalendar = { addPassToCalendar(context, pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     showDay = true,
                 )

@@ -107,6 +107,8 @@ data class SatelliteActivity(
     @SerialName("when") val whenText: String = "",
     val satellites: List<String> = emptyList(),
     val source: String = "",
+    @SerialName("starts_at") val startsAt: String = "",
+    @SerialName("ends_at") val endsAt: String = "",
 )
 
 @Serializable
@@ -225,6 +227,7 @@ data class UserSettings(
     val minElevation: Int = 10,
     val notifyEnabled: Boolean = true,
     val notifyAtStart: Boolean = true,
+    val liveActivityEnabled: Boolean = true,
     val notifyActivity: Boolean = true,
     val notifyScope: NotifyScope = NotifyScope.FOLLOWED,
     val avatarPath: String = "",

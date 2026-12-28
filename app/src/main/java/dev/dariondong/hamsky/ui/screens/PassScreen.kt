@@ -209,7 +209,6 @@ fun PassScreen(
                     isFavorite = true,
                     onClick = { onOpenSatellite(currentPass.noradId) },
                     onToggleFavorite = { onToggleFavorite(currentPass.noradId) },
-                    onAddToCalendar = { addPassToCalendar(context, currentPass!!) },
                     aiFlagged = currentPass.noradId in ui.aiFlaggedNorads,
                 )
             }
@@ -265,7 +264,6 @@ fun PassScreen(
                         isFavorite = pass.noradId in ui.settings.favorites,
                         onClick = { onOpenSatellite(pass.noradId) },
                         onToggleFavorite = { onToggleFavorite(pass.noradId) },
-                        onAddToCalendar = { addPassToCalendar(context, pass) },
                         aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     )
                 }
@@ -290,7 +288,6 @@ fun PassScreen(
                     isFavorite = true,
                     onClick = { onOpenSatellite(pass.noradId) },
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
-                    onAddToCalendar = { addPassToCalendar(context, pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                 )
             }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +59,7 @@ import androidx.compose.ui.unit.dp
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.ReportInfo
 import dev.dariondong.hamsky.data.RssItem
-import dev.dariondong.hamsky.data.SatelliteActivities
+import dev.dariondong.hamsky.data.SatelliteActivity
 import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.ui.NewsState
 import dev.dariondong.hamsky.ui.UiState
@@ -75,14 +76,18 @@ import dev.dariondong.hamsky.ui.theme.QqBlue
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.util.clockText
+import dev.dariondong.hamsky.util.decodeActivities
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
+import dev.dariondong.hamsky.util.findSatelliteForAiName
+import dev.dariondong.hamsky.util.endMs
+import dev.dariondong.hamsky.util.isExpired
+import dev.dariondong.hamsky.util.localTimeText
+import dev.dariondong.hamsky.util.startMs
 import dev.dariondong.hamsky.util.remainingText
 import dev.dariondong.hamsky.util.relativeText
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
 import java.time.LocalTime
 
 private enum class FeedSection(val label: String) {
@@ -293,33 +298,6 @@ private fun ReportsPage(
     }
 }
 
-private data class AiActivityCard(
-    val title: String,
-    val detail: String,
-    val whenText: String,
-    val satellites: String,
-    val source: String,
-)
-
-private fun parseAiActivities(text: String): List<AiActivityCard> {
-    if (text.isBlank()) return emptyList()
-    val parsed = runCatching {
-        Json { ignoreUnknownKeys = true }.decodeFromString<SatelliteActivities>(text)
-    }.getOrNull() ?: return emptyList()
-    return parsed.activities
-        .map { activity ->
-            AiActivityCard(
-                title = activity.title,
-                detail = activity.summary,
-                whenText = activity.whenText,
-                satellites = activity.satellites.joinToString("、"),
-                source = activity.source,
-            )
-        }
-        .filter { it.title.isNotBlank() || it.detail.isNotBlank() }
-        .take(6)
-}
-
 @Composable
 private fun ActivityPage(
     ui: UiState,
@@ -330,7 +308,13 @@ private fun ActivityPage(
 ) {
     val settings = ui.settings
     val hasKey = settings.aiApiKey.isNotBlank()
-    val cards = remember(settings.aiActivitiesJson) { parseAiActivities(settings.aiActivitiesJson) }
+    val tickNow by rememberNow(intervalMs = 1000L)
+    val cards = remember(settings.aiActivitiesJson, nowMs / 60_000) {
+        decodeActivities(settings.aiActivitiesJson).activities
+            .filterNot { it.isExpired(nowMs) }
+            .sortedBy { it.startMs() ?: Long.MAX_VALUE }
+            .take(16)
+    }
     val uriHandler = LocalUriHandler.current
 
     LazyColumn(
@@ -353,6 +337,28 @@ private fun ActivityPage(
                 },
             )
         }
+        if (ui.aiActivityLoading) {
+            item(key = "activity-progress") {
+                SoftCard(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = QqBlue,
+                        )
+                        val elapsed = if (ui.aiActivityStartedAtMs > 0L) {
+                            ((tickNow - ui.aiActivityStartedAtMs).coerceAtLeast(0L) / 1000L)
+                        } else {
+                            0L
+                        }
+                        Text(
+                            text = "正在联网检索卫星活动，已用时 ${elapsed} 秒…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
         if (ui.aiActivityError != null) {
             item(key = "activity-error") {
                 ErrorBanner(
@@ -361,7 +367,7 @@ private fun ActivityPage(
                 )
             }
         }
-        if (cards.isEmpty()) {
+        if (cards.isEmpty() && !ui.aiActivityLoading) {
             item(key = "activity-empty") {
                 EmptyState(
                     title = "还没有卫星活动",
@@ -379,32 +385,26 @@ private fun ActivityPage(
                 SoftCard(contentPadding = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(card.title, style = MaterialTheme.typography.titleMedium)
-                        if (card.detail.isNotBlank()) {
+                        if (card.summary.isNotBlank()) {
                             Text(
-                                text = card.detail,
+                                text = card.summary,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (card.whenText.isNotBlank()) {
+                        val timeText = card.localTimeText(nowMs)
+                        if (timeText.isNotBlank()) {
+                            val hasStructuredTime = card.startMs() != null || card.endMs() != null
                             Text(
-                                text = "时间：${card.whenText}",
+                                text = "${if (hasStructuredTime) "本地时间" else "时间"}：$timeText",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        val names = card.satellites
-                            .split('、', ',', '，', '/')
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                        if (names.isNotEmpty()) {
+                        if (card.satellites.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                names.forEach { name ->
-                                    val sat = ui.satellites.firstOrNull { candidate ->
-                                        candidate.name.equals(name, ignoreCase = true) ||
-                                            candidate.fullName.equals(name, ignoreCase = true) ||
-                                            candidate.amsatNames.any { it.equals(name, ignoreCase = true) }
-                                    }
+                                card.satellites.forEach { name ->
+                                    val sat = findSatelliteForAiName(name, ui.satellites)
                                     val next = sat?.let { found ->
                                         ui.passes
                                             .filter { it.noradId == found.noradId && it.losMs > nowMs }
@@ -417,7 +417,7 @@ private fun ActivityPage(
                                         ) {
                                             Text(
                                                 buildString {
-                                                    append(name)
+                                                    append(sat.name)
                                                     if (next != null) {
                                                         append(" · 下次 ")
                                                         append(next.aosMs.clockText())

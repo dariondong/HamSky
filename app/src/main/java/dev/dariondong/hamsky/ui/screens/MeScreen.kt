@@ -99,6 +99,9 @@ fun MeScreen(
     onSetNotifyEnabled: (Boolean) -> Unit,
     onSetNotifyAtStart: (Boolean) -> Unit,
     onSetNotifyActivity: (Boolean) -> Unit,
+    onSetLiveActivity: (Boolean) -> Unit,
+    onPreviewLiveNotification: () -> Unit,
+    onOpenAbout: () -> Unit,
     onTestNotification: () -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onSetMinElevation: (Int) -> Unit,
@@ -216,6 +219,13 @@ fun MeScreen(
                     onCheckedChange = onSetNotifyAtStart,
                 )
                 CardDivider()
+                ToggleRow(
+                    title = "实时通知",
+                    subtitle = "关注卫星正在过境时显示进度/倒计时实时活动通知",
+                    checked = settings.liveActivityEnabled,
+                    onCheckedChange = onSetLiveActivity,
+                )
+                CardDivider()
                 SettingRow(
                     title = "最低仰角",
                     subtitle = "低于此仰角的过境不显示也不提醒",
@@ -251,6 +261,14 @@ fun MeScreen(
                     value = "发送",
                     valueColor = QqBlue,
                     onClick = onTestNotification,
+                )
+                CardDivider()
+                SettingRow(
+                    title = "预览实时通知",
+                    subtitle = "发送一条 90 秒的实时活动通知示例",
+                    value = "发送",
+                    valueColor = QqBlue,
+                    onClick = onPreviewLiveNotification,
                 )
             }
         }
@@ -356,23 +374,10 @@ fun MeScreen(
         item(key = "me-about") {
             SoftCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
                 SettingRow(
-                    title = "HamSky",
-                    subtitle = "把下一颗卫星，放进你的通知栏",
+                    title = "关于 HamSky",
+                    subtitle = "隐私、数据来源、开源与许可",
                     value = "v${BuildConfig.VERSION_NAME}",
-                    onClick = { uriHandler.openUri(BuildConfig.GITHUB_URL) },
-                )
-                CardDivider()
-                SettingRow(
-                    title = "数据来源",
-                    subtitle = "CelesTrak · AMSAT · SatNOGS · Natural Earth",
-                    value = "公开数据",
-                )
-                CardDivider()
-                SettingRow(
-                    title = "开源",
-                    subtitle = "构建、问题反馈与更新",
-                    value = "GitHub",
-                    onClick = { uriHandler.openUri(BuildConfig.GITHUB_URL) },
+                    onClick = onOpenAbout,
                 )
             }
         }

@@ -62,13 +62,13 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(78.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .size(60.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF0B2237)),
         ) {
             Image(
@@ -77,45 +77,40 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "欢迎使用 HamSky",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = "业余无线电卫星过境与守听",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(20.dp))
-        SoftCard(contentPadding = PaddingValues(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(14.dp))
+        SoftCard(contentPadding = PaddingValues(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("隐私说明", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "位置、呼号、收藏、头像和 AI Key 只保存在这台手机上。无广告、无统计 SDK。",
+                    "位置、呼号、收藏、头像和 AI Key 只保存在本机；无广告、无统计 SDK。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "位置只在本机用于计算过境；使用 GPS 也只在前台读取一次，不上传。",
+                    "位置只用于本地过境计算；AI 联网不发送呼号和经纬度。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "AI 联网时才会把过境时间、公开听况等守听数据发给你配置的服务商，不发送呼号和经纬度；只有你主动点击才联网。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "只有你点提交收听报告时，呼号/网格才发送给 AMSAT；RSS 由手机直连发布源。",
+                    "只有你主动点击 AI/RSS/提交报告时才会联网；提交报告会把呼号/网格发给 AMSAT。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = callsign,
             onValueChange = { callsign = it.uppercase() },
@@ -135,7 +130,7 @@ fun OnboardingScreen(
             placeholder = { Text("例如 FN31") },
             isError = error != null,
             supportingText = {
-                Text("可稍后在「我的」用经纬度或 GPS；未设置位置时不会计算过境。")
+                Text("可稍后在「我的」用 GPS；未设置位置时不会计算过境。")
             },
         )
         if (error != null) {
@@ -146,7 +141,7 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Button(
             onClick = {
                 val cleanGrid = grid.trim().uppercase()
@@ -159,16 +154,16 @@ fun OnboardingScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(46.dp),
         ) {
             Text("开始使用")
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = "不填位置也能进入；位置和呼号之后都可以在「我的」修改。",
+            text = "不填位置也能进入；之后都能在「我的」修改。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
     }
 }

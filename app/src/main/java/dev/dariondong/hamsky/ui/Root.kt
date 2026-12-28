@@ -128,9 +128,11 @@ fun HamSkyRoot(viewModel: MainViewModel) {
     HamSkyTheme {
         BackHandler(
             enabled = ui.settings.onboardingCompleted &&
-                (ui.mapOpen || ui.selectedNorad != null || ui.catalogOpen || ui.tab != AppTab.HOME),
+                (ui.aboutOpen || ui.mapOpen || ui.selectedNorad != null ||
+                    ui.catalogOpen || ui.tab != AppTab.HOME),
         ) {
             when {
+                ui.aboutOpen -> viewModel.closeAbout()
                 ui.mapOpen -> viewModel.closeMap()
                 ui.selectedNorad != null -> viewModel.closeSatellite()
                 ui.catalogOpen -> viewModel.closeCatalog()
@@ -222,6 +224,14 @@ fun HamSkyRoot(viewModel: MainViewModel) {
                     onBack = viewModel::closeMap,
                 )
             }
+
+            AnimatedVisibility(
+                visible = ui.ready && ui.settings.onboardingCompleted && ui.aboutOpen,
+                enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                AboutScreen(onBack = viewModel::closeAbout)
+            }
         }
     }
 }
@@ -311,6 +321,9 @@ private fun MainTabs(
                     onSetNotifyEnabled = viewModel::setNotifyEnabled,
                     onSetNotifyAtStart = viewModel::setNotifyAtStart,
                     onSetNotifyActivity = viewModel::setNotifyActivity,
+                    onSetLiveActivity = viewModel::setLiveActivityEnabled,
+                    onPreviewLiveNotification = viewModel::previewLiveNotification,
+                    onOpenAbout = viewModel::openAbout,
                     onTestNotification = onTestNotification,
                     onSetLeadMinutes = viewModel::setLeadMinutes,
                     onSetMinElevation = viewModel::setMinElevation,

@@ -14,8 +14,13 @@ import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.data.SummaryInfo
 import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.orbit.PassEngine
+import dev.dariondong.hamsky.notify.PassLiveCenter
 import dev.dariondong.hamsky.util.maidenheadToLatLon
-import dev.dariondong.hamsky.util.mentionedInAi
+import dev.dariondong.hamsky.util.aiSatelliteNorads
+import dev.dariondong.hamsky.util.decodeActivities
+import dev.dariondong.hamsky.util.encodeActivities
+import dev.dariondong.hamsky.util.mergeActivities
+import dev.dariondong.hamsky.util.isExpired
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,11 +58,13 @@ data class UiState(
     val selectedNorad: Int? = null,
     val catalogOpen: Boolean = false,
     val mapOpen: Boolean = false,
+    val aboutOpen: Boolean = false,
     val aiDialogRequested: Boolean = false,
     val aiLoading: Boolean = false,
     val aiError: String? = null,
     val aiActivityLoading: Boolean = false,
     val aiActivityError: String? = null,
+    val aiActivityStartedAtMs: Long = 0L,
     val orbitalEpochMs: Long = 0L,
     val gpFetchedAtMs: Long = 0L,
     val activityFetchedAtMs: Long = 0L,
@@ -82,6 +89,7 @@ private data class NavState(
     val selectedNorad: Int? = null,
     val catalogOpen: Boolean = false,
     val mapOpen: Boolean = false,
+    val aboutOpen: Boolean = false,
     val aiDialogRequested: Boolean = false,
 )
 
@@ -90,6 +98,7 @@ private data class AiUiState(
     val error: String? = null,
     val activityLoading: Boolean = false,
     val activityError: String? = null,
+    val activityStartedAtMs: Long = 0L,
 )
 
 data class NewsState(
@@ -130,26 +139,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var refreshJob: Job? = null
 
     private val aiFlaggedNorads: StateFlow<Set<Int>> = combine(
-        settingsStore.settings.map { it.aiBriefing to it.favorites }.distinctUntilChanged(),
+        settingsStore.settings.map { it.aiActivitiesJson }.distinctUntilChanged(),
         repository.snapshot.map { it.satellites }.distinctUntilChanged(),
-    ) { (briefing, favorites), satellites ->
-        if (briefing.isBlank()) {
-            emptySet<Int>()
-        } else {
-            satellites.asSequence()
-                .filter {
-                    it.noradId in favorites ||
-                        it.recentHeardCount > 0 ||
-                        it.transmitters.isNotEmpty()
-                }
-                .filter { sat ->
-                    sat.name.mentionedInAi(briefing) ||
-                        sat.fullName.mentionedInAi(briefing) ||
-                        sat.amsatNames.any { it.mentionedInAi(briefing) }
-                }
-                .map { it.noradId }
-                .toSet()
-        }
+    ) { activitiesJson, satellites ->
+        val activities = decodeActivities(activitiesJson)
+        val now = System.currentTimeMillis()
+        val names = activities.activities
+            .filterNot { it.isExpired(now) }
+            .flatMap { it.satellites }
+        aiSatelliteNorads(names, satellites)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val navAndAi = combine(_nav, _ai, aiFlaggedNorads) { nav, ai, flags ->
@@ -180,11 +178,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedNorad = nav.selectedNorad,
             catalogOpen = nav.catalogOpen,
             mapOpen = nav.mapOpen,
+            aboutOpen = nav.aboutOpen,
             aiDialogRequested = nav.aiDialogRequested,
             aiLoading = ai.loading,
             aiError = ai.error,
             aiActivityLoading = ai.activityLoading,
             aiActivityError = ai.activityError,
+            aiActivityStartedAtMs = ai.activityStartedAtMs,
             orbitalEpochMs = snapshot.orbitalEpochMs,
             gpFetchedAtMs = snapshot.gpFetchedAtMs,
             activityFetchedAtMs = snapshot.activityFetchedAtMs,
@@ -351,6 +351,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _nav.update { it.copy(mapOpen = false) }
     }
 
+    fun openAbout() {
+        _nav.update { it.copy(aboutOpen = true) }
+    }
+
+    fun closeAbout() {
+        _nav.update { it.copy(aboutOpen = false) }
+    }
+
     fun openAiSettings() {
         _nav.update { it.copy(tab = AppTab.ME, aiDialogRequested = true) }
     }
@@ -423,6 +431,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNotifyActivity(enabled: Boolean) {
         settingsStore.setNotifyActivity(enabled)
         postMessage(if (enabled) "听况提醒已开启" else "听况提醒已关闭")
+    }
+
+    fun setLiveActivityEnabled(enabled: Boolean) {
+        settingsStore.setLiveActivityEnabled(enabled)
+        if (!enabled) PassLiveCenter.cancel(getApplication<Application>())
+        rescheduleAlarms()
+        postMessage(if (enabled) "实时通知已开启" else "实时通知已关闭")
+    }
+
+    fun previewLiveNotification() {
+        val shown = PassLiveCenter.preview(getApplication<Application>())
+        postMessage(if (shown) "实时通知预览已发送" else "无法预览：请允许通知，或已有正在进行的实时通知")
     }
 
     fun updateAvatar(path: String) {
@@ -571,19 +591,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            _ai.update { it.copy(activityLoading = true, activityError = null) }
+            val startedAt = System.currentTimeMillis()
+            _ai.update {
+                it.copy(
+                    activityLoading = true,
+                    activityError = null,
+                    activityStartedAtMs = startedAt,
+                )
+            }
+            val existing = decodeActivities(settings.aiActivitiesJson)
             val result = runCatching {
                 graph.aiClient.researchActivities(
                     settings = settings,
-                    nowMs = System.currentTimeMillis(),
+                    nowMs = startedAt,
+                    existing = existing,
+                    satellites = repository.snapshot.value.satellites,
                 )
             }
             result.onSuccess { json ->
-                settingsStore.setAiActivities(json, System.currentTimeMillis())
+                val incoming = decodeActivities(json)
+                val merged = mergeActivities(
+                    existing = existing,
+                    incoming = incoming,
+                    nowMs = System.currentTimeMillis(),
+                )
+                settingsStore.setAiActivities(encodeActivities(merged), System.currentTimeMillis())
             }.onFailure { error ->
                 _ai.update { it.copy(activityError = error.message ?: "AI 卫星活动抓取失败") }
             }
-            _ai.update { it.copy(activityLoading = false) }
+            _ai.update { it.copy(activityLoading = false, activityStartedAtMs = 0L) }
         }
     }
 

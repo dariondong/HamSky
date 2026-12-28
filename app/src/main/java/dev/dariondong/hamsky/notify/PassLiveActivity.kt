@@ -78,6 +78,28 @@ internal object PassLiveCenter {
         scheduleTick(context, now + TICK_MS)
     }
 
+    /** Show a short-lived sample so the user can verify the live notification UI. */
+    fun preview(context: Context): Boolean {
+        if (!canNotify(context)) return false
+        val now = System.currentTimeMillis()
+        val active = readActive(context)
+        if (active != null && active.losMs > now) return false
+        startOrUpdate(
+            context,
+            LivePassInfo(
+                noradId = 0,
+                name = "实时通知预览",
+                aosMs = now,
+                losMs = now + 90_000L,
+                maxElevation = 45.0,
+                frequencyLabel = "435.000 MHz",
+                mode = "FM",
+                hasSstv = false,
+            ),
+        )
+        return true
+    }
+
     fun tick(context: Context) {
         val active = readActive(context)
         val now = System.currentTimeMillis()

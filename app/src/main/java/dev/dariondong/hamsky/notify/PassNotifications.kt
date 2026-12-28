@@ -110,6 +110,7 @@ class PassAlarmScheduler(context: Context) {
             return
         }
         cancelAll()
+        if (!settings.liveActivityEnabled) PassLiveCenter.cancel(appContext)
         if (alarmManager == null) return
         if (settings.favorites.isEmpty()) PassLiveCenter.cancel(appContext)
 
@@ -156,7 +157,7 @@ class PassAlarmScheduler(context: Context) {
                     scheduledIds += id
                 }
             }
-            if (pass.noradId in settings.favorites) {
+            if (settings.liveActivityEnabled && pass.noradId in settings.favorites) {
                 val id = allocateId()
                 if (scheduleOne(id, pass, NotificationContract.ALERT_LIVE_START, pass.aosMs)) {
                     scheduledIds += id
@@ -174,7 +175,11 @@ class PassAlarmScheduler(context: Context) {
         val current = passes
             .filter { it.noradId in settings.favorites && !it.isHighOrbit && now in it.aosMs..it.losMs }
             .maxByOrNull { it.maxElevation }
-        if (current != null) PassLiveCenter.startOrUpdate(appContext, current)
+        if (current != null && settings.liveActivityEnabled) {
+            PassLiveCenter.startOrUpdate(appContext, current)
+        } else {
+            PassLiveCenter.cancel(appContext)
+        }
     }
 
     @Synchronized

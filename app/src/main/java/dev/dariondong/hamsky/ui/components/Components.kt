@@ -724,7 +724,6 @@ fun PassCard(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onAddToCalendar: (() -> Unit)? = null,
     aiFlagged: Boolean = false,
     showDay: Boolean = false,
     modifier: Modifier = Modifier,
@@ -736,16 +735,22 @@ fun PassCard(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.width(50.dp)) {
+            Column(modifier = Modifier.width(54.dp)) {
                 Text(
                     text = pass.aosMs.clockText(),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (inProgress) QqBlue else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = pass.losMs.clockText(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = if (showDay) pass.aosMs.dayLabel(nowMs) else durationText(pass.durationMs),
@@ -795,17 +800,6 @@ fun PassCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                        )
-                    }
-                    onAddToCalendar?.let { add ->
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "加入日程",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = QqBlue,
-                            modifier = Modifier
-                                .clickable(onClick = add)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                     }
                 }
