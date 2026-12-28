@@ -284,7 +284,6 @@ class RssRepository(context: Context) {
         private val SOURCES = listOf(
             RssSource("amsat", "AMSAT", "https://www.amsat.org/feed/"),
             RssSource("amsat_uk", "AMSAT-UK", "https://amsat-uk.org/feed/"),
-            RssSource("arrl", "ARRL", "https://www.arrl.org/arrl.rss"),
         )
     }
 }

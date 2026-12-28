@@ -32,6 +32,7 @@ The project is not affiliated with or endorsed by any of these projects.
 
 - https://www.amsat.org/status/
 - API overview: https://www.amsat.org/status/api/v1/docs.php
+- Public report submission: https://status.amsat.org/api/v1/reports.php
 - Report data: CC BY 4.0 (attribution: AMSAT Satellite Status contributors)
 - API code: Apache-2.0
 - Source of satellite status catalog, recent reports, and summaries.
@@ -39,7 +40,7 @@ The project is not affiliated with or endorsed by any of these projects.
 ## RSS news feeds
 
 HamSky displays public RSS items from AMSAT (https://www.amsat.org/feed/),
-AMSAT-UK (https://amsat-uk.org/feed/) and ARRL (https://www.arrl.org/arrl.rss).
+AMSAT-UK (https://amsat-uk.org/feed/).
 Article titles, summaries, links and trademarks remain those of their respective
 publishers. HamSky does not claim ownership of feed content; AI translations are
 marked in the UI and may be inaccurate.

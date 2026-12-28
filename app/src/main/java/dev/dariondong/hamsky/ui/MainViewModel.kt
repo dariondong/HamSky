@@ -450,6 +450,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         postMessage("AI 配置已保存")
     }
 
+    fun submitReport(
+        apiName: String,
+        report: String,
+        callsign: String,
+        grid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = runCatching {
+                repository.submitAmsatReport(apiName, report, callsign, grid)
+            }
+            onResult(result.isSuccess, result.exceptionOrNull()?.message)
+            if (result.isSuccess) {
+                launchRefresh(force = true, announce = false)
+            }
+        }
+    }
+
     fun clearAiBriefing() {
         settingsStore.clearAiBriefing()
         _ai.update { it.copy(error = null) }

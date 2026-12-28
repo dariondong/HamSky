@@ -8,16 +8,16 @@
 
 ## 功能
 
-- 卫星库：合并 CelesTrak 业余组与 AMSAT 官方 GP 数据（约 130+ 颗），支持名称、别名、频率与 NORAD 搜索
-- 卫星卡片：近期听到次数、频率条目数、主模式、下次过境；可按全部 / 已关注 / 有频率库 / 近期听到筛选
+- 卫星库：合并 CelesTrak 业余、气象、空间站、立方星组与 AMSAT 官方 GP 数据（285 颗），包含 ISS、NOAA/Meteor 与 SSTV 卫星，不止业余组
+- 首页只显示关注的卫星（主卡、未来过境和卫星列表）；全部卫星、全部过境仍可在卫星库/过境页查看
 - 过境预测：本地 SGP4/SDP4 推算未来 48 小时 AOS / TCA / LOS、最高仰角与持续时间
 - 过境：按日期、关注、活跃筛选，实时标记正在进行中的卫星
 - 实时通知：过境前 5/10/15/30 分钟、过境开始时推送；关注的卫星出现新听况时提醒；支持发送测试通知
 - 卫星地图：离线世界地图、星下点轨迹、覆盖足迹、Maidenhead 网格、我的网格与收听报告网格
-- 卫星详情：实时天空图、方位/仰角/距离、下行多普勒、发射机列表、过境预报、公开听况
-- RSS 订阅：AMSAT、AMSAT-UK、ARRL 资讯；可逐条调用已配置的 AI 翻译标题和摘要
+- 卫星详情：实时天空图、方位/仰角/距离、下行多普勒、发射机列表、过境预报、公开听况，以及提交听到/未听到/遥测/航天员操作的 AMSAT 收听报告
+- RSS 订阅：只保留 AMSAT、AMSAT-UK 的卫星资讯，移除 ARRL 综合新闻；可逐条调用已配置的 AI 翻译标题和摘要
 - 推荐跟踪：整合实时听况、过境与 AI 联网结果，直接列出值得跟踪的卫星、下次过境、频率和“跟踪”按钮
-- AI 研判：使用模型服务自带的联网搜索（DeepSeek 的 `deepseek_web_search`，模型 `deepseek-flash`；通义千问的 `enable_search`）核对最新公开资讯，来源可在摘要中展开查看
+- AI 研判：使用模型服务自带的联网搜索（DeepSeek 的 `deepseek_web_search`，模型 `deepseek-flash`；通义千问的 `enable_search`）核对业余卫星、SSTV/ARISS、气象卫星和空间站活动；不收录与卫星无关的通用新闻，来源可在摘要中展开查看
 - 个性化：可更换头像；手动经纬度、Maidenhead 网格或前台 GPS 单次定位
 - QQ 9 浅色界面：灰白底、纯色平涂（无渐变）、白卡片；去掉多余的彩色装饰图标；页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
 
@@ -48,12 +48,12 @@
 
 | 数据 | 用途 |
 |---|---|
-| [CelesTrak GP](https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json) | 业余卫星轨道根数（OMM） |
+| [CelesTrak GP](https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json) | 业余、气象、空间站、立方星轨道根数（OMM） |
 | [AMSAT GP](https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json) | AMSAT 官方轨道根数，补全卫星库 |
-| [AMSAT Satellite Status API](https://www.amsat.org/status/api/v1/docs.php) | 卫星状态、听况报告与汇总 |
+| [AMSAT Satellite Status API](https://www.amsat.org/status/api/v1/docs.php) | 卫星状态、听况报告与汇总；公开提交收听报告 |
 | [SatNOGS DB](https://db.satnogs.org/) | 活跃发射机频率与模式 |
 | [Natural Earth](https://www.naturalearthdata.com/) | 离线世界陆地轮廓（1:110m） |
-| [AMSAT](https://www.amsat.org/feed/) / [AMSAT-UK](https://amsat-uk.org/feed/) / [ARRL](https://www.arrl.org/arrl.rss) | RSS 资讯订阅 |
+| [AMSAT](https://www.amsat.org/feed/) / [AMSAT-UK](https://amsat-uk.org/feed/) | 卫星 RSS 资讯订阅 |
 
 轨道、听况、频率与 RSS 数据均缓存到本机；卫星轨道与发射机带内置离线快照。数据归属与许可见 [NOTICE.md](NOTICE.md)。
 
@@ -110,7 +110,7 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
 ## 隐私
 
-位置、呼号、关注列表、头像、RSS 缓存和 AI 译文都只保存在本机；不开启系统备份。AI 研判（含服务端联网搜索）与翻译请求直接发送到用户配置的服务商；RSS 由手机直接访问发布源。
+位置、呼号、关注列表、头像、RSS 缓存和 AI 译文都只保存在本机；不开启系统备份。AI 研判（含服务端联网搜索）与翻译请求直接发送到用户配置的服务商；提交收听报告时会把呼号、网格、卫星模式和报告时间发送给 AMSAT 公共状态 API；RSS 由手机直接访问发布源。
 
 ## 已知限制
 
@@ -119,6 +119,7 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 - 听况通知使用 WorkManager 约 15 分钟检查一次，并受系统省电策略影响；过境提醒使用精确闹钟
 - Android 省电策略、厂商后台清理或用户强制停止应用可能影响通知
 - 地图为离线矢量轮廓，不含街道级底图；RSS 内容、AI 联网结果与翻译由外部来源/AI 提供，可能有误
+- AMSAT 收听报告是公开数据，提交需要呼号/网格并受 AMSAT 公共 API 频率限制；并非每颗卫星都在其状态目录中
 - AI 联网搜索由服务商提供：DeepSeek 需 `deepseek-flash`，通义千问需支持 `enable_search`；其他兼容服务不保证支持
 
 ## 许可

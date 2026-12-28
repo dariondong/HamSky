@@ -191,6 +191,9 @@ fun HamSkyRoot(viewModel: MainViewModel) {
                     onBack = viewModel::closeSatellite,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onOpenMap = viewModel::openMap,
+                    onSubmitReport = { apiName, report, callsign, grid, onResult ->
+                        viewModel.submitReport(apiName, report, callsign, grid, onResult)
+                    },
                 )
             }
 

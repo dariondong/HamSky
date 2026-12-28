@@ -71,6 +71,7 @@ import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
+import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
@@ -703,6 +704,9 @@ private fun TrackingRow(
                 }
                 if (!radio.isNullOrBlank()) {
                     QqTag(radio, QqBlue)
+                }
+                if (sat.transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }) {
+                    QqTag("SSTV", QqViolet)
                 }
             }
         }

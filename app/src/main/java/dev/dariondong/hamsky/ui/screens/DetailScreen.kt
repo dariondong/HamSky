@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +60,7 @@ import dev.dariondong.hamsky.ui.components.ActivityChip
 import dev.dariondong.hamsky.ui.components.EmptyState
 import dev.dariondong.hamsky.ui.components.PassCard
 import dev.dariondong.hamsky.ui.components.PolarPlot
+import dev.dariondong.hamsky.ui.components.QqChoiceChip
 import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
 import dev.dariondong.hamsky.ui.components.QqStarButton
@@ -83,10 +90,18 @@ fun DetailScreen(
     onBack: () -> Unit,
     onToggleFavorite: (Int) -> Unit,
     onOpenMap: () -> Unit,
+    onSubmitReport: (
+        apiName: String,
+        report: String,
+        callsign: String,
+        grid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sat = ui.selectedSatellite
     val settings = ui.settings
+    var showReport by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -152,6 +167,31 @@ fun DetailScreen(
         ) {
             item(key = "detail-hero") {
                 DetailHero(sat = sat)
+            }
+
+            item(key = "detail-report") {
+                SoftCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("收听报告", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = if (sat.reportModes.isEmpty()) {
+                                    "这颗卫星暂无 AMSAT 报告模式"
+                                } else {
+                                    "听到、未听到或遥测结果可直接提交"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(
+                            onClick = { showReport = true },
+                            enabled = sat.reportModes.isNotEmpty(),
+                        ) {
+                            Text("提交")
+                        }
+                    }
+                }
             }
 
             item(key = "detail-sky") {
@@ -223,6 +263,152 @@ fun DetailScreen(
             }
         }
     }
+
+    if (showReport && sat != null) {
+        ReportDialog(
+            sat = sat,
+            callsign = settings.callsign,
+            grid = latLonToMaidenhead(settings.observerLat, settings.observerLon),
+            onSubmit = onSubmitReport,
+            onDismiss = { showReport = false },
+        )
+    }
+}
+
+@Composable
+private fun ReportDialog(
+    sat: SatInfo,
+    callsign: String,
+    grid: String,
+    onSubmit: (
+        apiName: String,
+        report: String,
+        callsign: String,
+        grid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedMode by remember(sat.noradId) {
+        mutableStateOf(sat.reportModes.firstOrNull()?.apiName.orEmpty())
+    }
+    var report by remember { mutableStateOf("Heard") }
+    var submitting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf<String?>(null) }
+    val reportOptions = listOf(
+        "Heard" to "听到",
+        "Not Heard" to "未听到",
+        "Telemetry Only" to "遥测",
+        "Crew Active" to "航天员操作",
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!submitting) onDismiss() },
+        title = { Text("提交收听报告") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = sat.name,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "呼号 ${callsign.ifBlank { "未设置" }} · 网格 ${grid.ifBlank { "未设置" }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (sat.reportModes.size > 1) {
+                    Text("模式", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        sat.reportModes.forEach { mode ->
+                            QqChoiceChip(
+                                text = mode.displayName,
+                                selected = selectedMode == mode.apiName,
+                                onClick = { selectedMode = mode.apiName },
+                            )
+                        }
+                    }
+                }
+                Text("结果", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    reportOptions.forEach { (value, label) ->
+                        QqChoiceChip(
+                            text = label,
+                            selected = report == value,
+                            onClick = { report = value },
+                        )
+                    }
+                }
+                if (error != null) {
+                    Text(
+                        text = error.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (success != null) {
+                    Text(
+                        text = success.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = QqGreen,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (success != null) {
+                Button(onClick = onDismiss) { Text("关闭") }
+            } else {
+                Button(
+                    onClick = {
+                        if (selectedMode.isBlank()) {
+                            error = "请选择报告模式"
+                            return@Button
+                        }
+                        if (callsign.isBlank() || grid.isBlank()) {
+                            error = "请先在「我的」设置呼号和位置"
+                            return@Button
+                        }
+                        submitting = true
+                        error = null
+                        onSubmit(selectedMode, report, callsign, grid) { ok, message ->
+                            submitting = false
+                            if (ok) {
+                                success = message ?: "已提交"
+                            } else {
+                                error = message ?: "提交失败"
+                            }
+                        }
+                    },
+                    enabled = !submitting,
+                ) {
+                    if (submitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text("提交")
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (success == null) {
+                TextButton(onClick = onDismiss, enabled = !submitting) { Text("取消") }
+            }
+        },
+    )
 }
 
 @Composable

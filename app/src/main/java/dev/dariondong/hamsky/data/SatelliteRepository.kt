@@ -15,8 +15,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.Instant
 import java.io.File
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -93,6 +98,9 @@ class SatelliteRepository(context: Context) {
                 if (gpDue) {
                     add(FetchTarget("gp.json", CELESTRAK_URL, "轨道"))
                     add(FetchTarget("gp_amsat.json", AMSAT_GP_URL, "轨道"))
+                    add(FetchTarget("gp_weather.json", CELESTRAK_WEATHER_URL, "轨道"))
+                    add(FetchTarget("gp_stations.json", CELESTRAK_STATIONS_URL, "轨道"))
+                    add(FetchTarget("gp_cubesat.json", CELESTRAK_CUBESAT_URL, "轨道"))
                 }
                 if (amsatDue) {
                     add(FetchTarget("catalog.json", AMSAT_CATALOG_URL, "活动"))
@@ -121,7 +129,10 @@ class SatelliteRepository(context: Context) {
                     try {
                         writeCache(outcome.name, body)
                         when (outcome.name) {
-                            "gp.json", "gp_amsat.json" -> { gpOk = true; updatedSources += "轨道" }
+                            "gp.json", "gp_amsat.json", "gp_weather.json", "gp_stations.json", "gp_cubesat.json" -> {
+                                gpOk = true
+                                updatedSources += "轨道"
+                            }
                             "reports.json" -> { reportsOk = true; amsatAnyOk = true; updatedSources += "活动" }
                             "catalog.json", "summary.json" -> { amsatAnyOk = true; if ("活动" !in updatedSources) updatedSources += "活动" }
                             "transmitters.json" -> { txOk = true; updatedSources += "发射机" }
@@ -196,6 +207,61 @@ class SatelliteRepository(context: Context) {
     // Cache + aggregation
     // -----------------------------------------------------------------------
 
+    /**
+     * Submit a public reception report to AMSAT's status API. No account or
+     * token is required. The API returns 2xx on success.
+     */
+    suspend fun submitAmsatReport(
+        apiName: String,
+        report: String,
+        callsign: String,
+        gridSquare: String,
+    ): String = withContext(Dispatchers.IO) {
+        val normalizedCallsign = callsign.trim().uppercase()
+        val normalizedGrid = gridSquare.trim().uppercase()
+        if (normalizedCallsign.isBlank()) throw IllegalArgumentException("请先填写呼号")
+        if (normalizedGrid.isBlank()) throw IllegalArgumentException("请先填写网格")
+        val now = Instant.now().toString()
+        val payload = buildJsonObject {
+            put("name", apiName)
+            put("report", report)
+            put("callsign", normalizedCallsign)
+            put("grid_square", normalizedGrid)
+            put("observation_time", now)
+        }
+        val request = Request.Builder()
+            .url(AMSAT_SUBMIT_REPORT_URL)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val message = runCatching {
+                        val obj = json.parseToJsonElement(body).jsonObject
+                        (obj["error"]?.toString() ?: obj["message"]?.toString())
+                            ?.trim('"')
+                            ?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                    throw IllegalStateException(
+                        message ?: when (response.code) {
+                            400, 422 -> "报告内容不合法，请检查模式和呼号"
+                            429 -> "提交过于频繁，请稍后再试"
+                            else -> "AMSAT 返回 HTTP ${response.code}"
+                        },
+                    )
+                }
+                "收听报告已提交给 AMSAT"
+            }
+        } catch (e: IllegalStateException) {
+            throw e
+        } catch (t: Throwable) {
+            throw IllegalStateException("无法提交报告：${t.message?.take(80) ?: "网络错误"}")
+        }
+    }
+
     private fun readSource(name: String): String {
         val cached = File(cacheDir, name)
         if (cached.isFile) {
@@ -227,6 +293,9 @@ class SatelliteRepository(context: Context) {
         val now = System.currentTimeMillis()
         val celestrakGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp.json"))
         val amsatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_amsat.json"))
+        val weatherGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_weather.json"))
+        val stationsGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_stations.json"))
+        val cubesatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_cubesat.json"))
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
@@ -237,7 +306,7 @@ class SatelliteRepository(context: Context) {
         // distribution. Duplicate NORAD ids keep whichever element set has the
         // newer epoch. This keeps the library usable for objects that are no
         // longer listed in CelesTrak's amateur group, including 6-digit ids.
-        val gpByNorad = (celestrakGp + amsatGp)
+        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp)
             .filter { it.noradCatId > 0 }
             .groupBy { it.noradCatId.toInt() }
         val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
@@ -374,6 +443,10 @@ class SatelliteRepository(context: Context) {
                 transmitters = tx,
                 activity = activity,
                 recentHeardCount = recentHeardCount,
+                reportModes = catalogRows
+                    .filter { it.apiName.isNotBlank() }
+                    .map { AmsatReportMode(it.apiName, it.displayName.ifBlank { it.apiName }) }
+                    .distinctBy { it.apiName },
             )
         }.sortedWith(
             compareBy<SatInfo> { activityPriority(it.activity) }
@@ -426,10 +499,15 @@ class SatelliteRepository(context: Context) {
 
         private const val CELESTRAK_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json"
         private const val AMSAT_GP_URL = "https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json"
+        private const val CELESTRAK_WEATHER_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=json"
+        private const val CELESTRAK_STATIONS_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json"
+        private const val CELESTRAK_CUBESAT_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=cubesat&FORMAT=json"
         private const val AMSAT_CATALOG_URL = "https://www.amsat.org/status/api/v1/catalog.php?include_stats=true"
         private const val AMSAT_REPORTS_URL = "https://www.amsat.org/status/api/v1/reports.php?hours=24&limit=100"
         private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"
         private const val SATNOGS_TX_URL = "https://db.satnogs.org/api/transmitters/?alive=true"
+        private const val AMSAT_SUBMIT_REPORT_URL = "https://status.amsat.org/api/v1/reports.php"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         private const val GP_TTL_MS = 6 * 60 * 60 * 1000L
         private const val GP_MIN_INTERVAL_MS = 15 * 60 * 1000L

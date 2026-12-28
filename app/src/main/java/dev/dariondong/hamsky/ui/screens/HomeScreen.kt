@@ -75,11 +75,6 @@ import dev.dariondong.hamsky.util.latLonToMaidenhead
 import dev.dariondong.hamsky.util.remainingText
 import java.time.LocalTime
 
-private enum class HomeFilter(val label: String) {
-    RECENT("近期听到"),
-    ALL("全部"),
-    FOLLOWING("关注"),
-}
 
 @Composable
 fun HomeScreen(
@@ -96,7 +91,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow(intervalMs = 30_000L)
-    var filter by remember { mutableStateOf(HomeFilter.RECENT) }
     val settings = ui.settings
 
     val nextPassByNorad = remember(ui.passes, now) {
@@ -105,15 +99,15 @@ fun HomeScreen(
             .groupBy { it.noradId }
             .mapValues { (_, list) -> list.minByOrNull { it.aosMs } }
     }
-    val upcoming = remember(ui.passes, now) {
-        ui.passes.filter { it.aosMs > now && it.aosMs <= now + 24 * 60 * 60 * 1000L }
-    }
-    val filtered = remember(ui.satellites, settings.favorites, filter) {
-        when (filter) {
-            HomeFilter.RECENT -> ui.satellites.filter { it.recentHeardCount > 0 }
-            HomeFilter.ALL -> ui.satellites
-            HomeFilter.FOLLOWING -> ui.satellites.filter { it.noradId in settings.favorites }
+    val upcoming = remember(ui.passes, now, settings.favorites) {
+        ui.passes.filter {
+            it.noradId in settings.favorites &&
+                it.aosMs > now &&
+                it.aosMs <= now + 24 * 60 * 60 * 1000L
         }
+    }
+    val filtered = remember(ui.satellites, settings.favorites) {
+        ui.satellites.filter { it.noradId in settings.favorites }
     }
 
     LazyColumn(
@@ -152,7 +146,7 @@ fun HomeScreen(
 
         item(key = "hero") {
             HeroCard(
-                passes = ui.passes,
+                passes = ui.passes.filter { it.noradId in settings.favorites },
                 favorites = settings.favorites,
                 passesReady = ui.passesReady,
                 minElevation = settings.minElevation,
@@ -194,10 +188,10 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.surface,
                 ) {
                     Text(
-                        text = if (ui.passesReady) {
-                            "未来 24 小时没有高于 ${settings.minElevation}° 的过境。"
-                        } else {
-                            "正在计算未来 24 小时的过境…"
+                        text = when {
+                            settings.favorites.isEmpty() -> "关注卫星后，这里只显示它们的过境。"
+                            ui.passesReady -> "未来 24 小时，关注的卫星没有高于 ${settings.minElevation}° 的过境。"
+                            else -> "正在计算未来 24 小时的过境…"
                         },
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodySmall,
@@ -226,39 +220,13 @@ fun HomeScreen(
             )
         }
 
-        item(key = "filters") {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HomeFilter.entries.forEach { option ->
-                    QqChoiceChip(
-                        text = option.label,
-                        selected = filter == option,
-                        onClick = { filter = option },
-                    )
-                }
-            }
-        }
-
         if (filtered.isEmpty()) {
             item(key = "sat-empty") {
                 EmptyState(
-                    title = when (filter) {
-                        HomeFilter.FOLLOWING -> "还没有关注卫星"
-                        HomeFilter.RECENT -> "暂时没有新的听况"
-                        HomeFilter.ALL -> "没有卫星数据"
-                    },
-                    message = when (filter) {
-                        HomeFilter.FOLLOWING -> "在卫星详情页点星标，或关注活跃卫星，过境前会收到系统通知。"
-                        HomeFilter.RECENT -> "最近 24 小时没有公开听到报告，可以看看「全部」。"
-                        HomeFilter.ALL -> "检查网络后，在「我的」里刷新数据。"
-                    },
-                    actionLabel = when (filter) {
-                        HomeFilter.FOLLOWING -> "去挑选卫星"
-                        else -> null
-                    },
-                    onAction = if (filter == HomeFilter.FOLLOWING) onOpenCatalog else null,
+                    title = "还没有关注卫星",
+                    message = "首页只显示关注的卫星。在卫星库中点星标，过境会显示在这里。",
+                    actionLabel = "去挑选卫星",
+                    onAction = onOpenCatalog,
                 )
             }
         } else {
@@ -376,8 +344,10 @@ private fun HeroCard(
     }
     val pass = current ?: next
     val activeNow = current != null
+    val hasFavorites = favorites.isNotEmpty()
     val status = when {
         !passesReady -> "正在计算星空"
+        !hasFavorites -> "只显示关注的卫星"
         activeNow -> "正在过境"
         pass != null -> "下一场过境"
         else -> "静候下一颗卫星"
@@ -397,6 +367,7 @@ private fun HeroCard(
                 Text(
                     text = when {
                         pass != null -> pass.satelliteName
+                        !hasFavorites -> "还没有关注卫星"
                         passesReady -> "没有过境"
                         else -> "请稍候…"
                     },
@@ -414,10 +385,10 @@ private fun HeroCard(
         Spacer(Modifier.height(8.dp))
         if (pass == null) {
             Text(
-                text = if (passesReady) {
-                    "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
-                } else {
-                    "正在计算未来 48 小时的过境。"
+                text = when {
+                    !hasFavorites -> "先到卫星库挑几颗要守听的卫星，首页只显示关注的卫星过境。"
+                    passesReady -> "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
+                    else -> "正在计算未来 48 小时的过境。"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

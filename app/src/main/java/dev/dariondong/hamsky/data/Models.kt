@@ -95,6 +95,11 @@ data class TransmitterInfo(
     val alive: Boolean,
 )
 
+data class AmsatReportMode(
+    val apiName: String,
+    val displayName: String,
+)
+
 data class SatInfo(
     val noradId: Int,
     val name: String,
@@ -112,6 +117,7 @@ data class SatInfo(
     val transmitters: List<TransmitterInfo>,
     val activity: ActivityLevel,
     val recentHeardCount: Int = 0,
+    val reportModes: List<AmsatReportMode> = emptyList(),
 ) {
     val isActive: Boolean get() = activity == ActivityLevel.HEARD || activity == ActivityLevel.CREW
     val primaryTransmitter: TransmitterInfo? get() = transmitters.firstOrNull { it.downlinkHz != null }

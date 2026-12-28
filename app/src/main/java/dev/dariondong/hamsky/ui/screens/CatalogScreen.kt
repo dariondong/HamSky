@@ -55,6 +55,7 @@ private enum class CatalogFilter(val label: String) {
     FAVORITES("已关注"),
     WITH_FREQ("有频率库"),
     RECENT_HEARD("近期听到"),
+    SSTV("SSTV"),
 }
 
 @Composable
@@ -80,6 +81,7 @@ fun CatalogScreen(
                     CatalogFilter.FAVORITES -> sat.noradId in settings.favorites
                     CatalogFilter.WITH_FREQ -> sat.transmitters.isNotEmpty()
                     CatalogFilter.RECENT_HEARD -> sat.recentHeardCount > 0
+                    CatalogFilter.SSTV -> sat.transmitters.any { it.mode?.contains("SSTV", ignoreCase = true) == true }
                 }
             }
             .filter { sat -> search.isEmpty() || sat.searchText.contains(search) }
@@ -216,6 +218,7 @@ fun CatalogScreen(
                             filter == CatalogFilter.FAVORITES -> "还没有关注卫星"
                             filter == CatalogFilter.WITH_FREQ -> "还没有频率数据"
                             filter == CatalogFilter.RECENT_HEARD -> "暂无近期听到的卫星"
+                            filter == CatalogFilter.SSTV -> "暂无 SSTV 卫星"
                             else -> "没有卫星数据"
                         },
                         message = when {

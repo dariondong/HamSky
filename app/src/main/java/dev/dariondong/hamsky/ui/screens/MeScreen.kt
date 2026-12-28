@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -174,8 +173,6 @@ fun MeScreen(
                 settings = settings,
                 grid = grid,
                 favoriteCount = settings.favorites.size,
-                onEditCallsign = { showCallsign = true },
-                onEditLocation = { showLocation = true },
                 onPickAvatar = pickAvatar,
                 onClearAvatar = onClearAvatar,
             )
@@ -470,8 +467,6 @@ private fun ProfileCard(
     settings: UserSettings,
     grid: String,
     favoriteCount: Int,
-    onEditCallsign: () -> Unit,
-    onEditLocation: () -> Unit,
     onPickAvatar: () -> Unit,
     onClearAvatar: () -> Unit,
 ) {
@@ -502,9 +497,6 @@ private fun ProfileCard(
                     QqTag("关注 $favoriteCount", QqGreen)
                 }
             }
-            IconButton(onClick = onEditCallsign) {
-                Icon(Icons.Default.Edit, contentDescription = "编辑呼号", tint = QqBlue)
-            }
         }
         Spacer(Modifier.height(2.dp))
         Row(
@@ -515,8 +507,6 @@ private fun ProfileCard(
             if (settings.avatarPath.isNotBlank()) {
                 TextButton(onClick = onClearAvatar) { Text("恢复默认") }
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onEditLocation) { Text("修改位置") }
         }
     }
 }
