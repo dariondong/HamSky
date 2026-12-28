@@ -28,9 +28,12 @@ object NotificationContract {
     const val ACTION_PASS_ALARM = "dev.dariondong.hamsky.action.PASS_ALARM"
     const val CHANNEL_PASS = "pass_alerts"
     const val CHANNEL_ACTIVITY = "activity_alerts"
+    const val CHANNEL_LIVE = "live_passes"
 
     const val ALERT_LEAD = "lead"
     const val ALERT_START = "start"
+    const val ALERT_LIVE_START = "live_start"
+    const val ALERT_LIVE_TICK = "live_tick"
 
     const val EXTRA_ALERT_TYPE = "alert_type"
     const val EXTRA_NOTIFICATION_ID = "notification_id"
@@ -71,6 +74,19 @@ object NotificationChannels {
             setShowBadge(true)
         }
         manager.createNotificationChannel(activityChannel)
+
+        val liveChannel = NotificationChannel(
+            NotificationContract.CHANNEL_LIVE,
+            context.getString(R.string.channel_live_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = context.getString(R.string.channel_live_description)
+            enableVibration(false)
+            setSound(null, null)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(liveChannel)
     }
 }
 
@@ -87,8 +103,14 @@ class PassAlarmScheduler(context: Context) {
 
     @Synchronized
     fun reschedule(passes: List<PassWindow>, settings: UserSettings) {
+        if (!settings.notifyEnabled) {
+            cancelAll()
+            PassLiveCenter.cancel(appContext)
+            return
+        }
         cancelAll()
-        if (!settings.notifyEnabled || alarmManager == null) return
+        if (alarmManager == null) return
+        if (settings.favorites.isEmpty()) PassLiveCenter.cancel(appContext)
 
         val now = System.currentTimeMillis()
         val selected = passes
@@ -132,12 +154,25 @@ class PassAlarmScheduler(context: Context) {
                     scheduledIds += id
                 }
             }
+            if (pass.noradId in settings.favorites) {
+                val id = allocateId()
+                if (scheduleOne(id, pass, NotificationContract.ALERT_LIVE_START, pass.aosMs)) {
+                    scheduledIds += id
+                }
+            }
         }
 
         prefs.edit()
             .putString(KEY_SCHEDULED_IDS, scheduledIds.joinToString(","))
             .putInt(KEY_NEXT_ID, nextId)
             .apply()
+
+        // If the app is opened while a followed pass is already underway, start
+        // the single live notification immediately instead of waiting for AOS.
+        val current = passes
+            .filter { it.noradId in settings.favorites && now in it.aosMs..it.losMs }
+            .maxByOrNull { it.maxElevation }
+        if (current != null) PassLiveCenter.startOrUpdate(appContext, current)
     }
 
     @Synchronized
@@ -221,6 +256,29 @@ class PassAlarmReceiver : BroadcastReceiver() {
         ) return
 
         val type = intent.getStringExtra(NotificationContract.EXTRA_ALERT_TYPE) ?: return
+        if (type == NotificationContract.ALERT_LIVE_TICK) {
+            PassLiveCenter.tick(context)
+            return
+        }
+        if (type == NotificationContract.ALERT_LIVE_START) {
+            val name = intent.getStringExtra(NotificationContract.EXTRA_SATELLITE_NAME) ?: return
+            val aosMs = intent.getLongExtra(NotificationContract.EXTRA_AOS_MS, 0L)
+            val losMs = intent.getLongExtra(NotificationContract.EXTRA_LOS_MS, 0L)
+            if (aosMs <= 0L || losMs <= aosMs) return
+            PassLiveCenter.startOrUpdate(
+                context,
+                LivePassInfo(
+                    noradId = intent.getIntExtra(NotificationContract.EXTRA_NORAD, -1),
+                    name = name,
+                    aosMs = aosMs,
+                    losMs = losMs,
+                    maxElevation = intent.getDoubleExtra(NotificationContract.EXTRA_MAX_ELEVATION, 0.0),
+                    frequencyLabel = intent.getStringExtra(NotificationContract.EXTRA_FREQUENCY_LABEL),
+                    mode = intent.getStringExtra(NotificationContract.EXTRA_MODE),
+                ),
+            )
+            return
+        }
         val name = intent.getStringExtra(NotificationContract.EXTRA_SATELLITE_NAME) ?: return
         val now = System.currentTimeMillis()
         val aosMs = intent.getLongExtra(NotificationContract.EXTRA_AOS_MS, 0L)

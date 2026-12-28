@@ -176,7 +176,7 @@ fun HomeScreen(
         item(key = "next-title") {
             SectionHeader(
                 title = "接下来",
-                trailing = "全部过境",
+                trailing = "关注过境",
                 onTrailingClick = onOpenPassTab,
             )
         }

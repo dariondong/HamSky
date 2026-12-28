@@ -116,6 +116,7 @@ fun MeScreen(
     val settings = ui.settings
     var showLocation by remember { mutableStateOf(false) }
     var showCallsign by remember { mutableStateOf(false) }
+    var showAvatarMenu by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
     var showLead by remember { mutableStateOf(false) }
     var showElevation by remember { mutableStateOf(false) }
@@ -173,8 +174,7 @@ fun MeScreen(
                 settings = settings,
                 grid = grid,
                 favoriteCount = settings.favorites.size,
-                onPickAvatar = pickAvatar,
-                onClearAvatar = onClearAvatar,
+                onAvatarClick = { showAvatarMenu = true },
             )
         }
 
@@ -374,6 +374,28 @@ fun MeScreen(
         }
     }
 
+    if (showAvatarMenu) {
+        MeDialog(title = "头像", onDismiss = { showAvatarMenu = false }) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(
+                    onClick = {
+                        showAvatarMenu = false
+                        pickAvatar()
+                    },
+                ) { Text("更换头像") }
+                if (settings.avatarPath.isNotBlank()) {
+                    TextButton(
+                        onClick = {
+                            showAvatarMenu = false
+                            onClearAvatar()
+                        },
+                    ) { Text("恢复默认头像") }
+                }
+                TextButton(onClick = { showAvatarMenu = false }) { Text("取消") }
+            }
+        }
+    }
+
     if (showLocation) {
         LocationDialog(
             settings = settings,
@@ -467,8 +489,7 @@ private fun ProfileCard(
     settings: UserSettings,
     grid: String,
     favoriteCount: Int,
-    onPickAvatar: () -> Unit,
-    onClearAvatar: () -> Unit,
+    onAvatarClick: () -> Unit,
 ) {
     SoftCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -476,7 +497,7 @@ private fun ProfileCard(
                 avatarPath = settings.avatarPath,
                 callsign = settings.callsign,
                 size = 58.dp,
-                modifier = Modifier.clickable { onPickAvatar() },
+                modifier = Modifier.clickable { onAvatarClick() },
             )
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
@@ -496,16 +517,6 @@ private fun ProfileCard(
                     QqTag(grid, QqBlue)
                     QqTag("关注 $favoriteCount", QqGreen)
                 }
-            }
-        }
-        Spacer(Modifier.height(2.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onPickAvatar) { Text("更换头像") }
-            if (settings.avatarPath.isNotBlank()) {
-                TextButton(onClick = onClearAvatar) { Text("恢复默认") }
             }
         }
     }

@@ -103,6 +103,7 @@ class SatelliteRepository(context: Context) {
                     add(FetchTarget("gp_weather.json", CELESTRAK_WEATHER_URL, "轨道"))
                     add(FetchTarget("gp_stations.json", CELESTRAK_STATIONS_URL, "轨道"))
                     add(FetchTarget("gp_cubesat.json", CELESTRAK_CUBESAT_URL, "轨道"))
+                    add(FetchTarget("gp_active.json", CELESTRAK_ACTIVE_URL, "轨道"))
                 }
                 if (amsatDue) {
                     add(FetchTarget("catalog.json", AMSAT_CATALOG_URL, "活动"))
@@ -131,7 +132,7 @@ class SatelliteRepository(context: Context) {
                     try {
                         writeCache(outcome.name, body)
                         when (outcome.name) {
-                            "gp.json", "gp_amsat.json", "gp_weather.json", "gp_stations.json", "gp_cubesat.json" -> {
+                            "gp.json", "gp_amsat.json", "gp_weather.json", "gp_stations.json", "gp_cubesat.json", "gp_active.json" -> {
                                 gpOk = true
                                 updatedSources += "轨道"
                             }
@@ -298,6 +299,7 @@ class SatelliteRepository(context: Context) {
         val weatherGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_weather.json"))
         val stationsGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_stations.json"))
         val cubesatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_cubesat.json"))
+        val activeGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_active.json"))
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
@@ -308,7 +310,7 @@ class SatelliteRepository(context: Context) {
         // distribution. Duplicate NORAD ids keep whichever element set has the
         // newer epoch. This keeps the library usable for objects that are no
         // longer listed in CelesTrak's amateur group, including 6-digit ids.
-        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp)
+        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp)
             .filter { it.noradCatId > 0 }
             .groupBy { it.noradCatId.toInt() }
         val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
@@ -504,6 +506,7 @@ class SatelliteRepository(context: Context) {
         private const val CELESTRAK_WEATHER_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=json"
         private const val CELESTRAK_STATIONS_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json"
         private const val CELESTRAK_CUBESAT_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=cubesat&FORMAT=json"
+        private const val CELESTRAK_ACTIVE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=json"
         private const val AMSAT_CATALOG_URL = "https://www.amsat.org/status/api/v1/catalog.php?include_stats=true"
         private const val AMSAT_REPORTS_URL = "https://www.amsat.org/status/api/v1/reports.php?hours=24&limit=100"
         private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"

@@ -104,6 +104,7 @@ private data class PassInput(
     val lon: Double,
     val altM: Double,
     val minElevation: Int,
+    val favorites: Set<Int>,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -188,7 +189,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             combine(
                 repository.snapshot.map { it.satellites }.distinctUntilChanged(),
                 settingsStore.settings.map {
-                    PassInput(it.observerLat, it.observerLon, it.observerAltM, it.minElevation)
+                    PassInput(
+                        it.observerLat,
+                        it.observerLon,
+                        it.observerAltM,
+                        it.minElevation,
+                        it.favorites,
+                    )
                 }.distinctUntilChanged(),
             ) { satellites, input -> satellites to input }
                 .collect { (satellites, input) ->
@@ -199,9 +206,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     _status.update { it.copy(passesReady = false) }
                     val now = System.currentTimeMillis()
+                    // The global catalog has ~17k objects. Only compute passes for
+                    // followed satellites and radio satellites (plus recent heard
+                    // activity) and only low Earth orbit, so the phone stays fast
+                    // and GEO/HEO objects never masquerade as hours-long passes.
+                    val passSatellites = satellites.filter { sat ->
+                        sat.omm.meanMotion >= 11.25 && (
+                            sat.noradId in input.favorites ||
+                                sat.transmitters.isNotEmpty() ||
+                                sat.recentHeardCount > 0
+                            )
+                    }
                     val passes = withContext(Dispatchers.Default) {
                         PassEngine.compute(
-                            satellites = satellites,
+                            satellites = passSatellites,
                             observerLat = input.lat,
                             observerLon = input.lon,
                             observerAltKm = input.altM / 1000.0,

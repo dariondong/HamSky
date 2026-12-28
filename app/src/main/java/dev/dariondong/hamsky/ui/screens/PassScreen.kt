@@ -65,27 +65,37 @@ fun PassScreen(
 ) {
     val now by rememberNow(intervalMs = 30_000L)
     var dateFilter by remember { mutableStateOf(DateFilter.ALL) }
-    var onlyFollowing by remember { mutableStateOf(false) }
     var onlyActive by remember { mutableStateOf(false) }
     val today = remember(now / 60_000) {
         Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
     }
 
-    val allUpcoming = remember(ui.passes, now) {
-        ui.passes.filter { it.losMs > now }.sortedBy { it.aosMs }
+    // The pass tab is a view of satellites selected in the library. It never
+    // lists the whole global catalog.
+    val favoritePasses = remember(ui.passes, ui.settings.favorites, now) {
+        ui.passes.filter { it.noradId in ui.settings.favorites && it.losMs > now }
     }
-    val filtered = remember(allUpcoming, dateFilter, onlyFollowing, onlyActive, ui.settings, today) {
-        allUpcoming.filter { pass ->
+    val currentPass = remember(favoritePasses, now, onlyActive) {
+        favoritePasses
+            .filter { now in it.aosMs..it.losMs }
+            .filter { !onlyActive || it.activity == ActivityLevel.HEARD || it.activity == ActivityLevel.CREW }
+            .maxByOrNull { it.maxElevation }
+    }
+    val futurePasses = remember(favoritePasses, now) {
+        favoritePasses.filter { it.aosMs > now }.sortedBy { it.aosMs }
+    }
+    val filtered = remember(futurePasses, dateFilter, onlyActive, today) {
+        futurePasses.filter { pass ->
             val date = Instant.ofEpochMilli(pass.aosMs).atZone(ZoneId.systemDefault()).toLocalDate()
             val dateOk = dateFilter.offset?.let { today.plusDays(it.toLong()) == date } ?: true
-            val followOk = !onlyFollowing || pass.noradId in ui.settings.favorites
             val activeOk = !onlyActive || pass.activity == ActivityLevel.HEARD || pass.activity == ActivityLevel.CREW
-            dateOk && followOk && activeOk
+            dateOk && activeOk
         }
     }
     val grouped = remember(filtered, now) {
         filtered.groupBy { it.aosMs.dateText() }
     }
+    val showCurrent = currentPass != null && (dateFilter.offset == null || dateFilter.offset == 0)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -118,7 +128,7 @@ fun PassScreen(
                     }
                 }
                 Text(
-                    text = "未来 48 小时 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}",
+                    text = "未来 48 小时 · 只看已关注卫星 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -129,7 +139,7 @@ fun PassScreen(
 
         item(key = "pass-summary") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                QqTag("${allUpcoming.size} 场过境", QqBlue)
+                QqTag("${favoritePasses.size} 场过境", QqBlue)
                 Spacer(Modifier.width(6.dp))
                 QqTag("最低 ${ui.settings.minElevation}°")
                 Spacer(Modifier.width(6.dp))
@@ -159,11 +169,6 @@ fun PassScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     QqChoiceChip(
-                        text = "仅关注",
-                        selected = onlyFollowing,
-                        onClick = { onlyFollowing = !onlyFollowing },
-                    )
-                    QqChoiceChip(
                         text = "仅活跃",
                         selected = onlyActive,
                         onClick = { onlyActive = !onlyActive },
@@ -172,14 +177,41 @@ fun PassScreen(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (showCurrent) {
+            item(key = "pass-current-header") {
+                Row(
+                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("正在过境", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(6.dp))
+                    QqTag("仅显示 1 颗", QqBlue)
+                }
+            }
+            item(key = "pass-current") {
+                PassCard(
+                    pass = currentPass!!,
+                    nowMs = now,
+                    isFavorite = true,
+                    onClick = { onOpenSatellite(currentPass.noradId) },
+                    onToggleFavorite = { onToggleFavorite(currentPass.noradId) },
+                )
+            }
+        }
+
+        if (filtered.isEmpty() && !showCurrent) {
             item(key = "pass-empty") {
                 EmptyState(
-                    title = if (!ui.passesReady) "正在计算过境" else "没有符合条件的过境",
+                    title = when {
+                        !ui.passesReady -> "正在计算过境"
+                        ui.settings.favorites.isEmpty() -> "还没有关注卫星"
+                        else -> "没有符合条件的过境"
+                    },
                     message = when {
                         !ui.passesReady -> "正在计算未来 48 小时的过境。"
+                        ui.settings.favorites.isEmpty() -> "从卫星库选择卫星并关注，过境列表只显示这些卫星。"
                         dateFilter != DateFilter.ALL -> "换一个日期，或降低最低仰角再试试。"
-                        onlyFollowing && ui.settings.favorites.isEmpty() -> "还没有关注卫星，在详情页点星标即可。"
+                        onlyActive -> "当前没有活跃的低轨过境。"
                         else -> "当前筛选条件下暂时没有可见过境。"
                     },
                 )
