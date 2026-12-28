@@ -117,6 +117,7 @@ class PassAlarmScheduler(context: Context) {
         val now = System.currentTimeMillis()
         val selected = passes
             .asSequence()
+            .filter { it.key !in settings.mutedPassKeys }
             .filter { it.aosMs > now + 5_000L && it.losMs > now + 60_000L }
             .filter { pass ->
                 when (settings.notifyScope) {
@@ -172,7 +173,10 @@ class PassAlarmScheduler(context: Context) {
             ?: mutableSetOf()
         if (settings.notifyAtStart) {
             val currentHighOrbit = passes.filter {
-                it.isHighOrbit && it.noradId in settings.favorites && now in it.aosMs..it.losMs
+                it.key !in settings.mutedPassKeys &&
+                    it.isHighOrbit &&
+                    it.noradId in settings.favorites &&
+                    now in it.aosMs..it.losMs
             }
             for (pass in currentHighOrbit) {
                 val key = "${pass.noradId}:${pass.aosMs}"
@@ -195,7 +199,12 @@ class PassAlarmScheduler(context: Context) {
         // If the app is opened while a followed pass is already underway, start
         // the single live notification immediately instead of waiting for AOS.
         val current = passes
-            .filter { it.noradId in settings.favorites && !it.isHighOrbit && now in it.aosMs..it.losMs }
+            .filter {
+                it.key !in settings.mutedPassKeys &&
+                    it.noradId in settings.favorites &&
+                    !it.isHighOrbit &&
+                    now in it.aosMs..it.losMs
+            }
             .maxByOrNull { it.maxElevation }
         if (current != null && settings.liveActivityEnabled) {
             PassLiveCenter.startOrUpdate(appContext, current)
