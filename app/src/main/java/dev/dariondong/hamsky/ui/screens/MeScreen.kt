@@ -933,7 +933,7 @@ private fun LocationDialog(
             TextButton(onClick = {
                 val center = maidenheadToLatLon(gridInput)
                 if (center == null) {
-                    error = "网格格式示例：OL51 或 OL51aa"
+                    error = "网格格式示例：FN31 或 FN31aa"
                 } else {
                     latText = String.format(Locale.US, "%.5f", center.first)
                     lonText = String.format(Locale.US, "%.5f", center.second)
