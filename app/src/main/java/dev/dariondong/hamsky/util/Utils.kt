@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private val clockFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val clockSecondsFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 private val dateFormatter = DateTimeFormatter.ofPattern("M月d日")
 private val dateTimeFormatter = DateTimeFormatter.ofPattern("M月d日 HH:mm")
 private val fullDateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -20,6 +21,8 @@ private fun localDate(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zon
 private fun localDateTime(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone())
 
 fun Long.clockText(): String = localDateTime(this).format(clockFormatter)
+
+fun Long.clockSecondsText(): String = localDateTime(this).format(clockSecondsFormatter)
 
 fun Long.dateTimeText(): String = localDateTime(this).format(dateTimeFormatter)
 
@@ -74,6 +77,20 @@ fun remainingText(nowMs: Long, endMs: Long): String {
         seconds < 60 -> "${seconds} 秒"
         delta < 3_600_000 -> "${delta / 60_000} 分钟"
         else -> "${delta / 3_600_000} 小时 ${(delta % 3_600_000) / 60_000} 分"
+    }
+}
+
+/** Remaining time with second precision, used for the pass detail and live notification. */
+fun remainingSecondsText(nowMs: Long, endMs: Long): String {
+    val total = ((endMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+    if (total <= 0L) return "即将结束"
+    val hours = total / 3600L
+    val minutes = (total % 3600L) / 60L
+    val seconds = total % 60L
+    return buildString {
+        if (hours > 0) append("${hours} 小时 ")
+        if (hours > 0 || minutes > 0) append("${minutes} 分 ")
+        append("${seconds} 秒")
     }
 }
 

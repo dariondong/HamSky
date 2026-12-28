@@ -92,6 +92,7 @@ import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.activityShortLabel
 import dev.dariondong.hamsky.util.clockText
+import dev.dariondong.hamsky.util.clockSecondsText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.durationText
@@ -735,17 +736,18 @@ fun PassCard(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.width(54.dp)) {
+            Column(modifier = Modifier.width(if (showSeconds) 82.dp else 54.dp)) {
                 Text(
-                    text = pass.aosMs.clockText(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    text = if (showSeconds) pass.aosMs.clockSecondsText() else pass.aosMs.clockText(),
+                    style = (if (showSeconds) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                        .copy(fontWeight = FontWeight.Bold),
                     color = if (inProgress) QqBlue else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = pass.losMs.clockText(),
+                    text = if (showSeconds) pass.losMs.clockSecondsText() else pass.losMs.clockText(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

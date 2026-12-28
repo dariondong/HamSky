@@ -14,8 +14,7 @@ import dev.dariondong.hamsky.MainActivity
 import dev.dariondong.hamsky.R
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.util.elevationText
-import dev.dariondong.hamsky.util.remainingText
-import java.util.concurrent.TimeUnit
+import dev.dariondong.hamsky.util.remainingSecondsText
 
 internal data class LivePassInfo(
     val noradId: Int,
@@ -46,7 +45,7 @@ internal object PassLiveCenter {
     private const val KEY_HAS_SSTV = "has_sstv"
     private const val NOTIFICATION_ID = 2_100_000_000
     private const val TICK_REQUEST = 2_100_000_001
-    private const val TICK_MS = 30_000L
+    private const val TICK_MS = 1_000L
 
     fun startOrUpdate(context: Context, pass: PassWindow) {
         startOrUpdate(
@@ -143,10 +142,8 @@ internal object PassLiveCenter {
         val radio = listOfNotNull(info.frequencyLabel, info.mode?.takeIf { it.isNotBlank() })
             .joinToString(" ")
             .ifBlank { "频率未知" }
-        val remaining = remainingText(now, info.losMs)
-        val minutes = ((info.losMs - now + TimeUnit.MINUTES.toMillis(1) - 1) / TimeUnit.MINUTES.toMillis(1))
-            .coerceAtLeast(0L)
-        val short = if (minutes > 0) "剩 $minutes 分" else "即将结束"
+        val remaining = remainingSecondsText(now, info.losMs)
+        val short = liveShortText(now, info.losMs)
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
@@ -184,7 +181,11 @@ internal object PassLiveCenter {
             builder.setStyle(
                 NotificationCompat.ProgressStyle()
                     .setProgress(progress)
-                    .setStyledByProgress(false)
+                    .addProgressSegment(
+                        NotificationCompat.ProgressStyle.Segment(100)
+                            .setColor(ContextCompat.getColor(context, R.color.qq_blue)),
+                    )
+                    .setStyledByProgress(true)
                     .setProgressIndeterminate(false),
             )
         } else {
@@ -194,6 +195,19 @@ internal object PassLiveCenter {
             )
         }
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
+    }
+
+    private fun liveShortText(nowMs: Long, endMs: Long): String {
+        val total = ((endMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L
+        if (total <= 0L) return "即将结束"
+        val h = total / 3600L
+        val m = (total % 3600L) / 60L
+        val s = total % 60L
+        return if (h > 0L) {
+            "剩 $h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}"
+        } else {
+            "剩 $m:${s.toString().padStart(2, '0')}"
+        }
     }
 
     private fun scheduleTick(context: Context, atMs: Long) {

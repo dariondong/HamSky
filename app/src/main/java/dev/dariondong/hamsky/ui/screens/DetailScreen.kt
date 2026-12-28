@@ -79,14 +79,14 @@ import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.azimuthCompass
 import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.clockText
-import dev.dariondong.hamsky.util.countdownText
+import dev.dariondong.hamsky.util.clockSecondsText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.dopplerShiftHz
 import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.formatFrequency
 import dev.dariondong.hamsky.util.formatFrequencyNarrow
 import dev.dariondong.hamsky.util.latLonToMaidenhead
-import dev.dariondong.hamsky.util.remainingText
+import dev.dariondong.hamsky.util.remainingSecondsText
 import dev.dariondong.hamsky.util.reportStatusLabel
 import dev.dariondong.hamsky.util.relativeText
 import kotlin.time.Instant
@@ -263,6 +263,7 @@ fun DetailScreen(
                         onToggleFavorite = { onToggleFavorite(sat.noradId) },
                         aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                         showDay = true,
+                        showSeconds = true,
                     )
                 }
             }
@@ -331,7 +332,7 @@ private fun PassPickerDialog(
                     ) {
                         Column(Modifier.fillMaxWidth()) {
                             Text(
-                                text = "${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockText()}–${pass.losMs.clockText()}",
+                                text = "${pass.aosMs.dayLabel(nowMs)} ${pass.aosMs.clockSecondsText()}–${pass.losMs.clockSecondsText()}",
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(
@@ -614,8 +615,8 @@ private fun LiveSkyCard(
 
         Spacer(Modifier.height(8.dp))
         val line = when {
-            currentPass != null -> "正在过境 · 还剩 ${remainingText(now, currentPass.losMs)} · 最高 ${currentPass.maxElevation.toInt()}°"
-            nextPass != null -> "下一场 ${nextPass.aosMs.dayLabel(now)} ${nextPass.aosMs.clockText()} · 还有 ${countdownText(nextPass.aosMs, now).removeSuffix("后")} · 最高 ${nextPass.maxElevation.toInt()}°"
+            currentPass != null -> "正在过境 · 还剩 ${remainingSecondsText(now, currentPass.losMs)} · 最高 ${currentPass.maxElevation.toInt()}°"
+            nextPass != null -> "下一场 ${nextPass.aosMs.dayLabel(now)} ${nextPass.aosMs.clockSecondsText()} · 还有 ${remainingSecondsText(now, nextPass.aosMs)} · 最高 ${nextPass.maxElevation.toInt()}°"
             else -> "未来 48 小时暂无可见过境"
         }
         Text(
