@@ -727,6 +727,7 @@ fun PassCard(
     onToggleFavorite: () -> Unit,
     aiFlagged: Boolean = false,
     showDay: Boolean = false,
+    showSeconds: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val inProgress = nowMs in pass.aosMs..pass.losMs

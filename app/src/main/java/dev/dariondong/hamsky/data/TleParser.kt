@@ -52,7 +52,7 @@ private fun parseTleExponent(raw: String): Double {
     val text = raw.trim()
     if (text.isEmpty()) return 0.0
     if (text.contains('.')) return text.toDoubleOrNull() ?: 0.0
-    val exponentIndex = text.indexOfLast { (it == '+' || it == '-') && it > 0 }
+    val exponentIndex = text.indexOfLast { it == '+' || it == '-' }
     val mantissaPart = if (exponentIndex > 0) text.substring(0, exponentIndex) else text
     val exponent = if (exponentIndex > 0) text.substring(exponentIndex).toIntOrNull() ?: 0 else 0
     val sign = if (mantissaPart.startsWith("-")) -1.0 else 1.0

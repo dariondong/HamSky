@@ -309,7 +309,7 @@ class SatelliteRepository(context: Context) {
         val stationsGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_stations.json"))
         val cubesatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_cubesat.json"))
         val activeGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_active.json"))
-        val satnogsTles = decode<List<SatnogsTleItem>>(json, readSource("tles.json"))
+        val satnogsTles = decode<List<SatnogsTleItem>>(readSource("tles.json"), emptyList())
             .mapNotNull { it.toOrbitMeanElements() }
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
