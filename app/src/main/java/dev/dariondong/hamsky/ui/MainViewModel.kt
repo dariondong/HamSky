@@ -65,6 +65,7 @@ data class UiState(
     val aiActivityLoading: Boolean = false,
     val aiActivityError: String? = null,
     val aiActivityStartedAtMs: Long = 0L,
+    val aiActivityTrace: List<String> = emptyList(),
     val orbitalEpochMs: Long = 0L,
     val gpFetchedAtMs: Long = 0L,
     val activityFetchedAtMs: Long = 0L,
@@ -99,6 +100,7 @@ private data class AiUiState(
     val activityLoading: Boolean = false,
     val activityError: String? = null,
     val activityStartedAtMs: Long = 0L,
+    val activityTrace: List<String> = emptyList(),
 )
 
 data class NewsState(
@@ -186,6 +188,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             aiActivityLoading = ai.activityLoading,
             aiActivityError = ai.activityError,
             aiActivityStartedAtMs = ai.activityStartedAtMs,
+            aiActivityTrace = if (ai.activityTrace.isNotEmpty()) {
+                ai.activityTrace
+            } else {
+                settings.aiActivityTrace.lines().filter { it.isNotBlank() }
+            },
             orbitalEpochMs = snapshot.orbitalEpochMs,
             gpFetchedAtMs = snapshot.gpFetchedAtMs,
             activityFetchedAtMs = snapshot.activityFetchedAtMs,
@@ -598,7 +605,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     activityLoading = true,
                     activityError = null,
                     activityStartedAtMs = startedAt,
+                    activityTrace = emptyList(),
                 )
+            }
+            val addTrace: (String) -> Unit = { line ->
+                val clean = line.trim()
+                if (clean.isNotEmpty()) {
+                    _ai.update { it.copy(activityTrace = (it.activityTrace + clean).takeLast(40)) }
+                }
             }
             val existing = decodeActivities(settings.aiActivitiesJson)
             val result = runCatching {
@@ -607,6 +621,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     nowMs = startedAt,
                     existing = existing,
                     satellites = repository.snapshot.value.satellites,
+                    onTrace = addTrace,
                 )
             }
             result.onSuccess { json ->
@@ -617,9 +632,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     nowMs = System.currentTimeMillis(),
                 )
                 settingsStore.setAiActivities(encodeActivities(merged), System.currentTimeMillis())
+                addTrace("处理完成，合并后共有 ${merged.activities.size} 条活动")
             }.onFailure { error ->
+                addTrace("失败：${error.message ?: "AI 卫星活动抓取失败"}")
                 _ai.update { it.copy(activityError = error.message ?: "AI 卫星活动抓取失败") }
             }
+            val traceText = _ai.value.activityTrace.joinToString("\n")
+            if (traceText.isNotBlank()) settingsStore.setAiActivityTrace(traceText)
             _ai.update { it.copy(activityLoading = false, activityStartedAtMs = 0L) }
         }
     }

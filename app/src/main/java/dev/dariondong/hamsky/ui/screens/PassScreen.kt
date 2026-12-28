@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ private enum class DateFilter(val label: String, val offset: Int?) {
 @Composable
 fun PassScreen(
     ui: UiState,
+    onOpenCatalog: () -> Unit,
     onOpenSatellite: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
     onRefresh: () -> Unit,
@@ -115,6 +117,13 @@ fun PassScreen(
         item(key = "pass-header") {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = onOpenCatalog,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text("添加卫星", color = QqBlue)
+                    }
                     Text(
                         text = "过境",
                         style = MaterialTheme.typography.titleMedium,
@@ -231,6 +240,8 @@ fun PassScreen(
                         onlyActive -> "当前没有活跃的低轨过境。"
                         else -> "当前筛选条件下暂时没有可见过境。"
                     },
+                    actionLabel = if (ui.passesReady) "添加卫星" else null,
+                    onAction = onOpenCatalog,
                 )
             }
         } else {

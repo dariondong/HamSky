@@ -214,8 +214,6 @@ enum class NotifyScope {
 }
 
 data class UserSettings(
-    // Defaults are the station published by this project's author; everything
-    // can be changed inside the app.
     val callsign: String = "",
     val observerLat: Double = 0.0,
     val observerLon: Double = 0.0,
@@ -239,6 +237,7 @@ data class UserSettings(
     val aiBriefingAtMs: Long = 0L,
     val aiActivitiesJson: String = "",
     val aiActivitiesAtMs: Long = 0L,
+    val aiActivityTrace: String = "",
 )
 
 @Serializable

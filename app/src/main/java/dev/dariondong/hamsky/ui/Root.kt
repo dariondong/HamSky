@@ -74,6 +74,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
     val news by viewModel.newsState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val permissions = remember(ui.permissionTick) { readPermissions(context) }
+    var splashDone by remember { mutableStateOf(false) }
     var pendingTestNotification by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -146,15 +147,15 @@ fun HamSkyRoot(viewModel: MainViewModel) {
                 .background(MaterialTheme.colorScheme.background),
         ) {
             AnimatedVisibility(
-                visible = !ui.ready,
+                visible = !ui.ready || !splashDone,
                 enter = fadeIn(tween(260)),
                 exit = fadeOut(tween(240)),
             ) {
-                LoadingScreen()
+                NativeSplashScreen(onFinished = { splashDone = true })
             }
 
             AnimatedVisibility(
-                visible = ui.ready && !ui.settings.onboardingCompleted,
+                visible = ui.ready && splashDone && !ui.settings.onboardingCompleted,
                 enter = fadeIn(tween(260)),
                 exit = fadeOut(tween(200)),
             ) {
@@ -165,7 +166,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.settings.onboardingCompleted,
+                visible = ui.ready && splashDone && ui.settings.onboardingCompleted,
                 enter = fadeIn(tween(360)) + scaleIn(
                     initialScale = 0.97f,
                     animationSpec = tween(360),
@@ -186,7 +187,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.settings.onboardingCompleted && ui.catalogOpen,
+                visible = ui.ready && splashDone && ui.settings.onboardingCompleted && ui.catalogOpen,
                 enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -199,7 +200,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.settings.onboardingCompleted && ui.selectedNorad != null,
+                visible = ui.ready && splashDone && ui.settings.onboardingCompleted && ui.selectedNorad != null,
                 enter = slideInHorizontally(tween(310)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -215,7 +216,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.settings.onboardingCompleted && ui.mapOpen && ui.selectedNorad != null,
+                visible = ui.ready && splashDone && ui.settings.onboardingCompleted && ui.mapOpen && ui.selectedNorad != null,
                 enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -226,7 +227,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.settings.onboardingCompleted && ui.aboutOpen,
+                visible = ui.ready && splashDone && ui.settings.onboardingCompleted && ui.aboutOpen,
                 enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -296,6 +297,7 @@ private fun MainTabs(
                 )
                 AppTab.PASS -> PassScreen(
                     ui = ui,
+                    onOpenCatalog = viewModel::openCatalog,
                     onOpenSatellite = viewModel::openSatellite,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onRefresh = viewModel::refresh,

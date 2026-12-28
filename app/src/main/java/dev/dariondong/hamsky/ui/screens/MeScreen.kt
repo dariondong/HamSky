@@ -121,6 +121,7 @@ fun MeScreen(
     var showCallsign by remember { mutableStateOf(false) }
     var showAvatarMenu by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
+    var showAiLog by remember { mutableStateOf(false) }
     var showLead by remember { mutableStateOf(false) }
     var showElevation by remember { mutableStateOf(false) }
     var showScope by remember { mutableStateOf(false) }
@@ -317,6 +318,14 @@ fun MeScreen(
                     value = if (settings.aiApiKey.isBlank()) "未配置" else settings.aiModel,
                     valueColor = if (settings.aiApiKey.isBlank()) QqAmber else QqBlue,
                     onClick = { showAi = true },
+                )
+                CardDivider()
+                SettingRow(
+                    title = "AI 操作日志",
+                    subtitle = "最近一次卫星活动检索的工具调用和 AI 返回",
+                    value = if (settings.aiActivityTrace.isBlank()) "暂无" else "查看",
+                    valueColor = if (settings.aiActivityTrace.isBlank()) null else QqBlue,
+                    onClick = { showAiLog = true },
                 )
                 if (settings.aiBriefing.isNotBlank()) {
                     CardDivider()
@@ -527,6 +536,22 @@ private fun ProfileCard(
                     QqTag("关注 $favoriteCount", QqGreen)
                 }
             }
+        }
+    }
+    if (showAiLog) {
+        MeDialog(title = "AI 操作日志", onDismiss = { showAiLog = false }) {
+            Text(
+                text = "最近一次卫星活动检索",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = settings.aiActivityTrace.ifBlank {
+                    "暂无 AI 操作日志。到动态页的「卫星活动」点「AI 联网」后，这里会记录搜索卫星、创建活动和 AI 返回的过程。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

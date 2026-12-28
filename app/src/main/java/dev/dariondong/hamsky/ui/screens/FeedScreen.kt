@@ -367,6 +367,20 @@ private fun ActivityPage(
                 )
             }
         }
+        if (ui.aiActivityTrace.isNotEmpty()) {
+            item(key = "activity-trace") {
+                SoftCard(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("AI 本次操作日志", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = ui.aiActivityTrace.joinToString("\n"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
         if (cards.isEmpty() && !ui.aiActivityLoading) {
             item(key = "activity-empty") {
                 EmptyState(

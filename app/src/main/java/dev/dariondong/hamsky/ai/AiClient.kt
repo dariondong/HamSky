@@ -151,6 +151,7 @@ class AiClient {
         nowMs: Long,
         existing: SatelliteActivities,
         satellites: List<SatInfo>,
+        onTrace: (String) -> Unit = {},
     ): String {
         val searchMode = resolveSearchMode(settings)
         val created = mutableListOf<SatelliteActivity>()
@@ -170,6 +171,7 @@ class AiClient {
                 searchMode = searchMode,
                 satellites = satellites,
                 created = created,
+                onTrace = onTrace,
             )
         }.getOrNull()
         if (created.isNotEmpty()) {
@@ -185,6 +187,7 @@ class AiClient {
         }
 
         // Fallback for providers/models that do not support function tools.
+        onTrace("当前模型未使用函数工具，改用 JSON 方式整理活动")
         val prompt = buildActivitiesPrompt(
             nowMs = nowMs,
             webSearch = searchMode != SearchMode.NONE,
@@ -448,6 +451,7 @@ class AiClient {
         searchMode: SearchMode,
         satellites: List<SatInfo>,
         created: MutableList<SatelliteActivity>,
+        onTrace: (String) -> Unit,
     ): ActivityToolRun {
         val messages = mutableListOf<JsonObject>(
             buildJsonObject {
@@ -482,6 +486,11 @@ class AiClient {
             lastContent = (message["content"] as? JsonPrimitive)?.contentOrNull?.trim()
             val toolCalls = message["tool_calls"] as? JsonArray
             if (toolCalls.isNullOrEmpty()) {
+                if (!lastContent.isNullOrBlank()) {
+                    onTrace("AI 返回：${lastContent.take(300)}")
+                } else {
+                    onTrace("AI 已结束工具调用")
+                }
                 return ActivityToolRun(usedTools, lastContent)
             }
             usedTools = true
@@ -501,6 +510,14 @@ class AiClient {
                 val name = function?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty()
                 val arguments = function?.get("arguments")?.jsonPrimitive?.contentOrNull.orEmpty()
                 val args = runCatching { json.parseToJsonElement(arguments).jsonObject }.getOrNull()
+                when (name) {
+                    "search_satellites" -> onTrace(
+                        "查询本地卫星库：${args?.get("query")?.jsonPrimitive?.contentOrNull.orEmpty()}",
+                    )
+                    "create_activity" -> onTrace(
+                        "创建活动：${args?.get("title")?.jsonPrimitive?.contentOrNull.orEmpty()}",
+                    )
+                }
                 val result = when (name) {
                     "search_satellites" -> searchSatellitesForTool(
                         query = args?.get("query")?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -515,6 +532,10 @@ class AiClient {
                         put("ok", false)
                         put("error", "unknown or server-side tool: $name")
                     }.toString()
+                }
+                if (name == "search_satellites") {
+                    val count = result.split("\"norad_id\"").size - 1
+                    onTrace("本地卫星库匹配到 $count 颗卫星")
                 }
                 messages.add(
                     buildJsonObject {

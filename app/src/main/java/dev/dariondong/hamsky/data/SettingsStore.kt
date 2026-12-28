@@ -42,6 +42,7 @@ class SettingsStore(context: Context) {
                 .putLong(KEY_AI_BRIEFING_AT, 0L)
                 .putString(KEY_AI_ACTIVITIES, "")
                 .putLong(KEY_AI_ACTIVITIES_AT, 0L)
+                .putString(KEY_AI_ACTIVITY_TRACE, "")
         }
         editor.apply()
     }
@@ -76,6 +77,7 @@ class SettingsStore(context: Context) {
         aiBriefingAtMs = prefs.getLong(KEY_AI_BRIEFING_AT, 0L),
         aiActivitiesJson = prefs.getString(KEY_AI_ACTIVITIES, "") ?: "",
         aiActivitiesAtMs = prefs.getLong(KEY_AI_ACTIVITIES_AT, 0L),
+        aiActivityTrace = prefs.getString(KEY_AI_ACTIVITY_TRACE, "") ?: "",
     )
 
     fun setCallsign(value: String) {
@@ -144,6 +146,7 @@ class SettingsStore(context: Context) {
             editor.putLong(KEY_AI_BRIEFING_AT, 0L)
             editor.putString(KEY_AI_ACTIVITIES, "")
             editor.putLong(KEY_AI_ACTIVITIES_AT, 0L)
+            editor.putString(KEY_AI_ACTIVITY_TRACE, "")
         }
         editor.apply()
     }
@@ -167,6 +170,10 @@ class SettingsStore(context: Context) {
             .putString(KEY_AI_ACTIVITIES, json)
             .putLong(KEY_AI_ACTIVITIES_AT, atMs)
             .apply()
+    }
+
+    fun setAiActivityTrace(trace: String) {
+        prefs.edit().putString(KEY_AI_ACTIVITY_TRACE, trace).apply()
     }
 
     companion object {
@@ -201,6 +208,7 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_BRIEFING_AT = "ai_briefing_at"
         private const val KEY_AI_ACTIVITIES = "ai_activities"
         private const val KEY_AI_ACTIVITIES_AT = "ai_activities_at"
+        private const val KEY_AI_ACTIVITY_TRACE = "ai_activity_trace"
         private const val KEY_AI_MODEL_MIGRATED = "ai_model_migrated_v4"
     }
 }
