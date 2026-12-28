@@ -179,7 +179,8 @@ class PassAlarmScheduler(context: Context) {
                 if (key in notifiedCurrent) continue
                 val id = allocateId()
                 if (scheduleOne(id, pass, NotificationContract.ALERT_START, now + 3_000L)) {
-                    scheduledIds += id
+                    // Deliberately not in scheduledIds: a subsequent pass
+                    // recalculation must not cancel this one-shot alert.
                     notifiedCurrent += key
                 }
             }

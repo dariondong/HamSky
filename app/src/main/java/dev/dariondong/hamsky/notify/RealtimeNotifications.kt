@@ -51,7 +51,7 @@ object RealtimeNotifications {
             }
         }
 
-        val notification = NotificationCompat.Builder(context, NotificationContract.CHANNEL_ACTIVITY)
+        val notification = NotificationCompat.Builder(context, NotificationContract.CHANNEL_PASS)
             .setSmallIcon(R.drawable.ic_stat_satellite)
             .setColor(androidx.core.content.ContextCompat.getColor(context, R.color.qq_blue))
             .setContentTitle(title)
