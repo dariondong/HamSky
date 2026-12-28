@@ -110,6 +110,7 @@ if tap_by_text "搜索卫星、频率、NORAD"; then
   sleep 4
   shot 02-catalog.png
   capture_ui screens/ui-catalog.xml
+  python3 tools/catalog_count.py screens/ui-catalog.xml
   if scroll_and_tap "RS-44"; then
     sleep 4
     shot 02b-detail.png

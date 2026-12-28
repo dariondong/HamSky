@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -222,11 +223,12 @@ class SatelliteRepository(context: Context) {
     private inline fun <reified T> decode(raw: String, fallback: T): T =
         if (raw.isBlank()) fallback else runCatching { json.decodeFromString<T>(raw) }.getOrElse { fallback }
 
+
     private fun buildSnapshot(): DataSnapshot {
         val now = System.currentTimeMillis()
-        val celestrakGp = decode<List<OrbitMeanElementsMessage>>(readSource("gp.json"), emptyList())
-        val amsatGp = decode<List<OrbitMeanElementsMessage>>(readSource("gp_amsat.json"), emptyList())
-        val amsatGpNames = decode<List<AmsatGpName>>(readSource("gp_amsat.json"), emptyList())
+        val celestrakGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp.json"))
+        val amsatGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_amsat.json"))
+        val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
                 item.amsatName.takeIf { it.isNotBlank() }?.let { id to it }
@@ -246,8 +248,9 @@ class SatelliteRepository(context: Context) {
         val transmitters = decode<List<SatnogsTransmitterItem>>(readSource("transmitters.json"), emptyList())
 
         val catalogByNorad = catalog.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
+        val catalogByApiName = catalog.filter { it.apiName.isNotBlank() }.associateBy { it.apiName }
+        val catalogByDisplayName = catalog.filter { it.displayName.isNotBlank() }.associateBy { it.displayName }
         val reportsByNorad = reportsPayload.data.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
-        val summaryByNorad = summaryPayload.data.filter { it.noradCatId != null }.groupBy { it.noradCatId!! }
         val txByNorad: Map<Int, List<SatnogsTransmitterItem>> = transmitters
             .filter { it.alive && (it.status == null || it.status == "active") }
             .filter { it.noradCatId != null }
@@ -266,15 +269,22 @@ class SatelliteRepository(context: Context) {
             )
         }.sortedByDescending { it.timeMs }
 
+        // The summary endpoint does not include norad_cat_id. The catalog
+        // does, so join on the AMSAT API name (or display name) before using
+        // the hourly report counts per satellite.
         val summaries = summaryPayload.data.map { item ->
+            val resolvedNorad = item.noradCatId
+                ?: catalogByApiName[item.apiName]?.noradCatId
+                ?: catalogByDisplayName[item.satelliteDisplayName]?.noradCatId
             SummaryInfo(
-                noradId = item.noradCatId,
+                noradId = resolvedNorad,
                 satelliteName = item.satelliteDisplayName.ifBlank { item.apiName },
                 status = item.report,
                 reportCount = item.reportCount,
                 latestReportMs = parseIsoToMs(item.latestObservationTime) ?: parseIsoToMs(item.latestReportedTime),
             )
         }
+        val summaryByNorad = summaries.filter { it.noradId != null }.groupBy { it.noradId!! }
 
         val satellites = gp.map { omm ->
             val norad = omm.noradCatId.toInt()
