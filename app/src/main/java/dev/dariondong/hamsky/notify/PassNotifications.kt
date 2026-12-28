@@ -188,7 +188,7 @@ class PassAlarmScheduler(context: Context) {
         prefs.edit()
             .putString(KEY_SCHEDULED_IDS, scheduledIds.joinToString(","))
             .putInt(KEY_NEXT_ID, nextId)
-            .putString(KEY_CURRENT_NOTIFIED, notifiedCurrent.takeLast(100).joinToString(","))
+            .putString(KEY_CURRENT_NOTIFIED, notifiedCurrent.toList().takeLast(100).joinToString(","))
             .apply()
 
         // If the app is opened while a followed pass is already underway, start
