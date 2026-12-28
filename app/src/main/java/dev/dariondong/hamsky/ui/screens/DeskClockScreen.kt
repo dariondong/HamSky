@@ -69,6 +69,7 @@ import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.orbit.PassEngine
 import dev.dariondong.hamsky.ui.components.drawSatelliteModel
 import dev.dariondong.hamsky.ui.components.rememberNow
+import dev.dariondong.hamsky.ui.theme.SharpFontFamily
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
 import dev.dariondong.hamsky.util.dayLabel
@@ -282,14 +283,18 @@ fun DeskClockScreen(onClose: () -> Unit) {
                     .padding(top = 12.dp, end = 8.dp),
             ) {
                 val clockSize = (maxWidth.value / 5.1f).coerceIn(34f, 112f).sp
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
                     Text(
                         text = callsign,
                         color = colors.primary,
                         fontSize = 28.sp,
                         letterSpacing = 2.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = SharpFontFamily,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -299,8 +304,8 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         color = colors.onBackground,
                         fontSize = clockSize,
                         lineHeight = (clockSize.value * 1.05f).sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Light,
+                        fontFamily = SharpFontFamily,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -309,26 +314,25 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         color = colors.onBackground.copy(alpha = 0.64f),
                         fontSize = 18.sp,
                     )
-                }
-            }
-            Column(modifier = Modifier.weight(0.66f).fillMaxHeight()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    DeskEarth(
-                        focusSatellite = currentSatellite,
-                        displaySatellite = displaySatellite,
-                        orbit = orbit,
-                        observer = observer,
-                        modifier = Modifier.fillMaxSize(),
+                    }
+                    DeskPassSummary(
+                        current = current,
+                        next = next,
+                        now = now,
+                        passesReady = passesReady,
+                        hasLocation = settings.locationSource != "unset",
+                        favoriteCount = settings.favorites.size,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                DeskPassSummary(
-                    current = current,
-                    next = next,
-                    now = now,
-                    passesReady = passesReady,
-                    hasLocation = settings.locationSource != "unset",
-                    favoriteCount = settings.favorites.size,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+            }
+            Box(modifier = Modifier.weight(0.66f).fillMaxHeight()) {
+                DeskEarth(
+                    focusSatellite = currentSatellite,
+                    displaySatellite = displaySatellite,
+                    orbit = orbit,
+                    observer = observer,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -357,9 +361,16 @@ private fun DeskPassSummary(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    Surface(
         modifier = modifier,
-        horizontalAlignment = Alignment.End,
+        shape = MaterialTheme.shapes.large,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        shadowElevation = 2.dp,
+    ) {
+    Column(
+        modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+        horizontalAlignment = Alignment.Start,
     ) {
         when {
             !passesReady -> {
@@ -427,6 +438,7 @@ private fun DeskPassSummary(
                 )
             }
         }
+    }
     }
 }
 

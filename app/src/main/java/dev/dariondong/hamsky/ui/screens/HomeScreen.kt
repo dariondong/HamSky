@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +66,7 @@ import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
+import dev.dariondong.hamsky.ui.theme.SharpFontFamily
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.PermissionSnapshot
@@ -471,8 +471,8 @@ private fun HeroCard(
                     color = QqGreen,
                     fontSize = 34.sp,
                     lineHeight = 36.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = SharpFontFamily,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -538,8 +538,8 @@ private fun ActivePassHeroRow(
                 color = QqGreen,
                 fontSize = 26.sp,
                 lineHeight = 28.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = SharpFontFamily,
+                fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.width(4.dp))
             Text(

@@ -133,3 +133,8 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 ## 3D Earth texture credit
 
 NASA Blue Marble Next Generation (December 2004) imagery, NASA Earth Observatory / Reto Stöckli, public domain. The bundled 2048×1024 JPEG is a mirror of `earth-day.jpg` used for the offline desk-clock globe. NASA does not endorse this app.
+
+
+## Font credit
+
+Barlow Condensed Bold is used for countdowns and the desk clock. Barlow Condensed is licensed under the SIL Open Font License 1.1.
