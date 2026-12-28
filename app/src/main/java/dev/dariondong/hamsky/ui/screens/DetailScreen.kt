@@ -166,8 +166,6 @@ fun DetailScreen(
         val satelliteReports = remember(ui.reports, sat.noradId) {
             ui.reports.filter { it.noradId == sat.noradId }
         }
-        val passForCalendar = passesForSat.firstOrNull { it.aosMs > now }
-            ?: passesForSat.firstOrNull { now in it.aosMs..it.losMs }
         val recentReports = remember(satelliteReports) { satelliteReports.take(6) }
         val favorite = sat.noradId in settings.favorites
 
@@ -227,13 +225,7 @@ fun DetailScreen(
             }
 
             item(key = "detail-pass-title") {
-                SectionHeader(
-                    title = "过境预报",
-                    trailing = if (passForCalendar != null) "加入日程" else null,
-                    onTrailingClick = passForCalendar?.let { pass ->
-                        { addPassToCalendar(context, pass) }
-                    },
-                )
+                SectionHeader("过境预报")
             }
 
             if (passesForSat.isEmpty()) {
