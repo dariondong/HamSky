@@ -233,6 +233,7 @@ fun PassScreen(
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
                     onToggleMuted = { onTogglePassMuted(pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -258,6 +259,7 @@ fun PassScreen(
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
                     onToggleMuted = { onTogglePassMuted(pass) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -317,6 +319,7 @@ fun PassScreen(
                         onToggleFavorite = { onToggleFavorite(pass.noradId) },
                         onToggleMuted = { onTogglePassMuted(pass) },
                         aiFlagged = pass.noradId in ui.aiFlaggedNorads,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -337,6 +340,7 @@ private fun SwipeablePassCard(
     onToggleFavorite: () -> Unit,
     onToggleMuted: () -> Unit,
     aiFlagged: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -347,6 +351,7 @@ private fun SwipeablePassCard(
         },
     )
     SwipeToDismissBox(
+        modifier = modifier,
         state = dismissState,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,

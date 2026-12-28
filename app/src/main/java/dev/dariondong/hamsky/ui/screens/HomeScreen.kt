@@ -1,5 +1,6 @@
 package dev.dariondong.hamsky.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -7,6 +8,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -241,6 +245,7 @@ fun HomeScreen(
                     onToggleFavorite = { onToggleFavorite(pass.noradId) },
                     aiFlagged = pass.noradId in ui.aiFlaggedNorads,
                     showDay = true,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -377,122 +382,140 @@ private fun HeroCard(
         passes.filter { it.aosMs > now }.minByOrNull { it.aosMs }
     }
     val pass = currentPasses.firstOrNull() ?: next
-    val activeNow = currentPasses.isNotEmpty()
-    val hasFavorites = favorites.isNotEmpty()
-    val status = when {
-        !passesReady -> "正在计算星空"
-        !hasFavorites -> "只显示关注的卫星"
-        activeNow -> "正在过境 · ${currentPasses.size} 颗"
-        pass != null -> "下一场过境"
-        else -> "静候下一颗卫星"
-    }
+    val state = remember(currentPasses, next) { HeroPassState(currentPasses, next) }
 
     SoftCard(
         onClick = pass?.let { selected -> { onOpenSatellite(selected.noradId) } },
         contentPadding = PaddingValues(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (activeNow) QqGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (!activeNow) {
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = {
+                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 8 })
+            },
+            label = "hero-pass-state",
+        ) { snapshot ->
+            val activePasses = snapshot.active
+            val targetNext = snapshot.next
+            val targetPass = activePasses.firstOrNull() ?: targetNext
+            val activeNow = activePasses.isNotEmpty()
+            val hasFavorites = favorites.isNotEmpty()
+            val status = when {
+                !passesReady -> "正在计算星空"
+                !hasFavorites -> "只显示关注的卫星"
+                activeNow -> "正在过境 · ${activePasses.size} 颗"
+                targetPass != null -> "下一场过境"
+                else -> "静候下一颗卫星"
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = when {
-                            pass != null -> pass.satelliteName
-                            !hasFavorites -> "还没有关注卫星"
-                            passesReady -> "没有过境"
-                            else -> "请稍候…"
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (activeNow) QqGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!activeNow) {
+                        Text(
+                            text = when {
+                                targetPass != null -> targetPass.satelliteName
+                                !hasFavorites -> "还没有关注卫星"
+                                passesReady -> "没有过境"
+                                else -> "请稍候…"
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (!activeNow) {
+                    if (targetPass != null && targetPass.noradId in aiFlaggedNorads) {
+                        QqTag("AI", QqViolet)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    if (targetPass?.hasSstv == true) {
+                        QqTag("SSTV", QqViolet)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            if (activeNow) {
+                activePasses.forEachIndexed { index, currentPass ->
+                    ActivePassHeroRow(
+                        pass = currentPass,
+                        now = now,
+                        aiFlagged = currentPass.noradId in aiFlaggedNorads,
+                        onOpenSatellite = onOpenSatellite,
+                    )
+                    if (index != activePasses.lastIndex) {
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+            } else if (targetPass == null) {
+                Text(
+                    text = when {
+                        !hasFavorites -> "先到卫星库挑几颗要守听的卫星，首页只显示关注的卫星过境。"
+                        passesReady -> "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
+                        else -> "正在计算未来 48 小时的过境。"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = buildString {
+                        append(targetPass.aosMs.dayLabel(now)).append(' ').append(targetPass.aosMs.clockText())
+                        append("–").append(targetPass.losMs.clockText())
+                        append(" · 最高 ").append(elevationText(targetPass.maxElevation))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val radio = listOfNotNull(targetPass.frequencyLabel, targetPass.mode).joinToString(" ")
+                if (radio.isNotBlank()) {
+                    Spacer(Modifier.height(5.dp))
+                    QqTag(radio, QqBlue)
+                }
+                Spacer(Modifier.height(9.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = clockCountdownText(targetPass.aosMs, now),
+                        color = QqGreen,
+                        fontSize = 34.sp,
+                        lineHeight = 36.sp,
+                        fontFamily = SharpFontFamily,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "后开始",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "查看卫星  ›",
+                        color = QqBlue,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
-            }
-            if (!activeNow) {
-                if (pass != null && pass.noradId in aiFlaggedNorads) {
-                    QqTag("AI", QqViolet)
-                    Spacer(Modifier.width(6.dp))
-                }
-                if (pass?.hasSstv == true) {
-                    QqTag("SSTV", QqViolet)
-                    Spacer(Modifier.width(6.dp))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        if (activeNow) {
-            currentPasses.forEachIndexed { index, currentPass ->
-                ActivePassHeroRow(
-                    pass = currentPass,
-                    now = now,
-                    aiFlagged = currentPass.noradId in aiFlaggedNorads,
-                    onOpenSatellite = onOpenSatellite,
-                )
-                if (index != currentPasses.lastIndex) {
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-        } else if (pass == null) {
-            Text(
-                text = when {
-                    !hasFavorites -> "先到卫星库挑几颗要守听的卫星，首页只显示关注的卫星过境。"
-                    passesReady -> "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
-                    else -> "正在计算未来 48 小时的过境。"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Text(
-                text = buildString {
-                    append(pass.aosMs.dayLabel(now)).append(' ').append(pass.aosMs.clockText())
-                    append("–").append(pass.losMs.clockText())
-                    append(" · 最高 ").append(elevationText(pass.maxElevation))
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
-            if (radio.isNotBlank()) {
-                Spacer(Modifier.height(5.dp))
-                QqTag(radio, QqBlue)
-            }
-            Spacer(Modifier.height(9.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = clockCountdownText(pass.aosMs, now),
-                    color = QqGreen,
-                    fontSize = 34.sp,
-                    lineHeight = 36.sp,
-                    fontFamily = SharpFontFamily,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "后开始",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "查看卫星  ›",
-                    color = QqBlue,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
             }
         }
     }
 }
+
+private data class HeroPassState(
+    val active: List<PassWindow>,
+    val next: PassWindow?,
+)
 
 @Composable
 private fun ActivePassHeroRow(

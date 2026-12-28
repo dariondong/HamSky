@@ -7,6 +7,13 @@ import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -351,6 +358,12 @@ fun DeskClockScreen(onClose: () -> Unit) {
     }
 }
 
+private data class DeskPassState(
+    val ready: Boolean,
+    val current: PassWindow?,
+    val next: PassWindow?,
+)
+
 @Composable
 private fun DeskPassSummary(
     current: PassWindow?,
@@ -362,6 +375,9 @@ private fun DeskPassSummary(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val state = remember(passesReady, current, next) {
+        DeskPassState(passesReady, current, next)
+    }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
@@ -369,77 +385,86 @@ private fun DeskPassSummary(
         border = BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = 2.dp,
     ) {
-    Column(
-        modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        when {
-            !passesReady -> {
-                Text(
-                    text = "正在计算过境",
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "稍候…",
-                    color = colors.onBackground.copy(alpha = 0.58f),
-                    fontSize = 13.sp,
-                )
-            }
-            current != null -> {
-                Text(
-                    text = current.satelliteName,
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "正在过境 · 还剩 ${remainingText(now, current.losMs)} · 最高 ${elevationText(current.maxElevation)}",
-                    color = colors.onBackground.copy(alpha = 0.62f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            next != null -> {
-                Text(
-                    text = next.satelliteName,
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "等待过境 · ${countdownText(next.aosMs, now)}开始 · 最高 ${elevationText(next.maxElevation)}",
-                    color = colors.onBackground.copy(alpha = 0.62f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            else -> {
-                Text(
-                    text = "等待过境",
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = when {
-                        !hasLocation -> "请先在 HamSky 设置位置"
-                        favoriteCount == 0 -> "请先关注想守听的卫星"
-                        else -> "未来 72 小时没有过境"
-                    },
-                    color = colors.onBackground.copy(alpha = 0.58f),
-                    fontSize = 13.sp,
-                )
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = {
+                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 8 })
+            },
+            label = "desk-pass-state",
+        ) { snapshot ->
+            Column(
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                when {
+                    !snapshot.ready -> {
+                        Text(
+                            text = "正在计算过境",
+                            color = colors.onSurface,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "稍候…",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    snapshot.current != null -> {
+                        Text(
+                            text = snapshot.current.satelliteName,
+                            color = colors.onSurface,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "正在过境 · 还剩 ${remainingText(now, snapshot.current.losMs)} · 最高 ${elevationText(snapshot.current.maxElevation)}",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    snapshot.next != null -> {
+                        Text(
+                            text = snapshot.next.satelliteName,
+                            color = colors.onSurface,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "等待过境 · ${countdownText(snapshot.next.aosMs, now)}开始 · 最高 ${elevationText(snapshot.next.maxElevation)}",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = "等待过境",
+                            color = colors.onSurface,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = when {
+                                !hasLocation -> "请先在 HamSky 设置位置"
+                                favoriteCount == 0 -> "请先关注想守听的卫星"
+                                else -> "未来 72 小时没有过境"
+                            },
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
             }
         }
-    }
     }
 }
 

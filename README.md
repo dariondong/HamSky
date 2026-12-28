@@ -138,3 +138,6 @@ NASA Blue Marble Next Generation (December 2004) imagery, NASA Earth Observatory
 ## Font credit
 
 Barlow Condensed Bold is used for countdowns and the desk clock. Barlow Condensed is licensed under the SIL Open Font License 1.1.
+
+
+Home/desk-clock pass cards use a small fade/slide transition at AOS/LOS, and list cards use Compose item animations. Muted pass state is per NORAD+AOS.
