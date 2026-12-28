@@ -489,6 +489,7 @@ private data class TrackPick(
     val sat: SatInfo,
     val pass: PassWindow,
     val current: Boolean,
+    val aiFlagged: Boolean,
 )
 
 private fun buildTrackingPicks(
@@ -513,12 +514,22 @@ private fun buildTrackingPicks(
                 sat.amsatNames.any { it.isMentionedIn(aiBriefing) }
         }.map { it.noradId }.toSet()
     }
-    val ranked = satellites.mapNotNull { sat ->
-        val current = currentByNorad[sat.noradId]
-        val next = nextByNorad[sat.noradId]?.takeIf { it.aosMs <= nowMs + 24L * 60L * 60L * 1000L }
-        val pass = current ?: next ?: return@mapNotNull null
-        TrackPick(sat = sat, pass = pass, current = current != null)
-    }.sortedWith(
+    val ranked = satellites
+        // GEO/HEO/MEO satellites are visible for hours or days and must not
+        // crowd the low-orbit recommendation panel. Followed high-orbit
+        // satellites remain visible on Home/Pass.
+        .filter { it.omm.meanMotion >= 11.25 }
+        .mapNotNull { sat ->
+            val current = currentByNorad[sat.noradId]
+            val next = nextByNorad[sat.noradId]?.takeIf { it.aosMs <= nowMs + 24L * 60L * 60L * 1000L }
+            val pass = current ?: next ?: return@mapNotNull null
+            TrackPick(
+                sat = sat,
+                pass = pass,
+                current = current != null,
+                aiFlagged = sat.noradId in mentioned,
+            )
+        }.sortedWith(
         compareByDescending<TrackPick> { it.current }
             .thenByDescending { it.sat.noradId in mentioned }
             .thenByDescending { it.sat.recentHeardCount }
@@ -526,10 +537,9 @@ private fun buildTrackingPicks(
             .thenBy { it.pass.aosMs },
     )
     val active = ranked.filter {
-        it.current || it.sat.recentHeardCount > 0 || it.sat.noradId in favorites || it.sat.noradId in mentioned
+        it.aiFlagged || it.sat.recentHeardCount > 0 || it.sat.noradId in favorites
     }
-    val source = if (active.size >= 3) active else ranked
-    return source.take(4)
+    return active.take(4)
 }
 
 private fun String.isMentionedIn(text: String): Boolean {
@@ -605,7 +615,7 @@ private fun TrackingPanel(
         if (picks.isEmpty()) {
             Text(
                 text = if (ui.passesReady) {
-                    "未来 24 小时没有值得优先跟踪的过境。"
+                    "未来 24 小时没有近期有活动的低轨卫星。"
                 } else {
                     "正在计算过境…"
                 },
@@ -699,6 +709,9 @@ private fun TrackingRow(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (pick.aiFlagged) {
+                    QqTag("AI", QqViolet)
+                }
                 if (sat.recentHeardCount > 0) {
                     QqTag("近期听到 · ${sat.recentHeardCount} 次", QqGreen)
                 }

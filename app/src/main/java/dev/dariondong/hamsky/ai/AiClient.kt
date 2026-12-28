@@ -90,22 +90,41 @@ class AiClient {
             // Some compatible services advertise DeepSeek/Qwen model names but do
             // not implement their server-side search fields. Fall back to a plain
             // chat completion instead of leaving the panel empty.
+            val plainPrompt = buildUserPrompt(
+                settings = settings,
+                snapshot = snapshot,
+                passes = passes,
+                nowMs = nowMs,
+                question = question,
+                webSearch = false,
+            )
             try {
                 complete(
                     settings = settings,
                     systemPrompt = SYSTEM_PROMPT,
-                    userPrompt = buildUserPrompt(
-                        settings = settings,
-                        snapshot = snapshot,
-                        passes = passes,
-                        nowMs = nowMs,
-                        question = question,
-                        webSearch = false,
-                    ),
+                    userPrompt = plainPrompt,
                     maxTokens = 600,
                     searchMode = SearchMode.NONE,
                 )
             } catch (_: Exception) {
+                val base = settings.aiBaseUrl.trim().lowercase()
+                    .ifBlank { "https://api.deepseek.com" }
+                val configured = settings.aiModel.trim().lowercase()
+                val canTryLegacy = base.contains("api.deepseek.com") &&
+                    (configured.isBlank() || configured == "deepseek-flash")
+                if (canTryLegacy) {
+                    try {
+                        return complete(
+                            settings = settings.copy(aiModel = "deepseek-chat"),
+                            systemPrompt = SYSTEM_PROMPT,
+                            userPrompt = plainPrompt,
+                            maxTokens = 600,
+                            searchMode = SearchMode.NONE,
+                        )
+                    } catch (_: Exception) {
+                        // Fall through and surface the original failure.
+                    }
+                }
                 throw first
             }
         }
