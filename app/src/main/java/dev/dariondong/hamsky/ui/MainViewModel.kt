@@ -463,6 +463,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         postMessage(if (enabled) "实时通知已开启" else "实时通知已关闭")
     }
 
+    fun setSpaceTrack(user: String, password: String) {
+        settingsStore.setSpaceTrack(user, password)
+        if (user.isBlank()) {
+            postMessage("Space-Track 已关闭")
+        } else {
+            postMessage("Space-Track 已配置，正在刷新轨道")
+            refresh()
+        }
+    }
+
     fun previewLiveNotification() {
         val shown = PassLiveCenter.preview(getApplication<Application>())
         postMessage(if (shown) "实时通知预览已发送" else "无法预览：请允许通知，或已有正在进行的实时通知")

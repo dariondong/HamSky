@@ -20,6 +20,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -40,7 +44,7 @@ import javax.net.ssl.SSLException
  * Every source is cached in app-private files. A bundled snapshot makes the
  * first launch useful even if the network is unavailable.
  */
-class SatelliteRepository(context: Context) {
+class SatelliteRepository(context: Context, private val settingsStore: SettingsStore) {
     private val appContext = context.applicationContext
     private val assets = appContext.assets
     private val cacheDir = File(appContext.filesDir, "hamsky-cache").apply { mkdirs() }
@@ -93,8 +97,14 @@ class SatelliteRepository(context: Context) {
             val amsatDue = if (force) now - lastAmsat >= AMSAT_MIN_INTERVAL_MS else now - lastAmsat >= AMSAT_TTL_MS
             val txDue = if (force) now - lastTx >= TX_MIN_INTERVAL_MS else now - lastTx >= TX_TTL_MS
             val tleDue = if (force) now - lastTle >= TLE_MIN_INTERVAL_MS else now - lastTle >= TLE_TTL_MS
+            val settings = settingsStore.settings.value
+            val spaceTrackUser = settings.spaceTrackUser.trim()
+            val spaceTrackPassword = settings.spaceTrackPassword
+            val lastSpaceTrack = dataPrefs.getLong(KEY_LAST_SPACE_TRACK, 0L)
+            val spaceTrackDue = spaceTrackUser.isNotBlank() && spaceTrackPassword.isNotBlank() &&
+                (force || now - lastSpaceTrack >= SPACE_TRACK_TTL_MS)
 
-            if (!gpDue && !amsatDue && !txDue && !tleDue) {
+            if (!gpDue && !amsatDue && !txDue && !tleDue && !spaceTrackDue) {
                 return@withLock RefreshResult(throttled = force)
             }
 
@@ -157,11 +167,28 @@ class SatelliteRepository(context: Context) {
             }
 
             val editor = dataPrefs.edit()
+            var spaceTrackOk = false
+            if (spaceTrackDue) {
+                val outcome = fetchSpaceTrack(spaceTrackUser, spaceTrackPassword)
+                if (outcome.body != null) {
+                    try {
+                        writeCache(outcome.name, outcome.body)
+                        spaceTrackOk = true
+                        updatedSources += "轨道"
+                    } catch (_: Throwable) {
+                        errors += "${outcome.label}缓存写入失败"
+                    }
+                } else {
+                    errors += "${outcome.label}：${outcome.error ?: "网络错误"}"
+                }
+            }
+
             if (gpOk) editor.putLong(KEY_LAST_GP, now)
             if (amsatAnyOk) editor.putLong(KEY_LAST_AMSAT, now)
             if (reportsOk) editor.putLong(KEY_LAST_REPORTS, now)
             if (txOk) editor.putLong(KEY_LAST_TX, now)
             if (tleOk) editor.putLong(KEY_LAST_TLE, now)
+            if (spaceTrackOk) editor.putLong(KEY_LAST_SPACE_TRACK, now)
             editor.apply()
             _snapshot.value = buildSnapshot()
             RefreshResult(
@@ -206,6 +233,90 @@ class SatelliteRepository(context: Context) {
         } catch (t: Throwable) {
             FetchOutcome(target.name, target.label, null, shortError(t))
         }
+    }
+
+    private class MemoryCookieJar : CookieJar {
+        private val values = mutableMapOf<String, String>()
+
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            cookies.forEach { values[it.name] = it.value }
+        }
+
+        override fun loadForRequest(url: HttpUrl): List<Cookie> = values.map { (name, value) ->
+            Cookie.Builder()
+                .name(name)
+                .value(value)
+                .domain(url.host)
+                .path("/")
+                .build()
+        }
+    }
+
+    /**
+     * Optional Space-Track source. Look4Sat users commonly add a Space-Track
+     * account for GP data newer than AMSAT/SatNOGS. We only query the AMSAT
+     * radio-satellite set, then let the normal "newest epoch wins" merge decide.
+     */
+    private suspend fun fetchSpaceTrack(user: String, password: String): FetchOutcome =
+        withContext(Dispatchers.IO) {
+            val targetName = "space_track.tle"
+            val label = "Space-Track"
+            val cookieJar = MemoryCookieJar()
+            val authClient = client.newBuilder().cookieJar(cookieJar).build()
+            try {
+                val loginRequest = Request.Builder()
+                    .url(SPACE_TRACK_LOGIN_URL)
+                    .header("User-Agent", USER_AGENT)
+                    .post(
+                        FormBody.Builder()
+                            .add("identity", user)
+                            .add("password", password)
+                            .build(),
+                    )
+                    .build()
+                val loginError = authClient.newCall(loginRequest).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    when {
+                        !response.isSuccessful -> "HTTP ${response.code}"
+                        body.contains("Failed", ignoreCase = true) ||
+                            body.contains("Invalid", ignoreCase = true) -> "登录失败，请检查账号或密码"
+                        else -> null
+                    }
+                }
+                if (loginError != null) return@withContext FetchOutcome(targetName, label, null, loginError)
+                if (cookieJar.loadForRequest(HttpUrl.get(SPACE_TRACK_LOGIN_URL)).isEmpty()) {
+                    return@withContext FetchOutcome(targetName, label, null, "登录失败，请检查账号或密码")
+                }
+
+                val ids = amsatCatalogNorads()
+                if (ids.isEmpty()) {
+                    return@withContext FetchOutcome(targetName, label, null, "没有可补充的 AMSAT 卫星")
+                }
+                val url = "$SPACE_TRACK_GP_URL/${ids.joinToString(",")}/format/tle"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Accept", "text/plain")
+                    .build()
+                authClient.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    when {
+                        !response.isSuccessful -> FetchOutcome(targetName, label, null, "HTTP ${response.code}")
+                        body.isBlank() || body.contains("No data", ignoreCase = true) ->
+                            FetchOutcome(targetName, label, null, "Space-Track 没有返回 GP 数据")
+                        parseTleSet(body).isEmpty() ->
+                            FetchOutcome(targetName, label, null, "Space-Track TLE 解析失败")
+                        else -> FetchOutcome(targetName, label, body)
+                    }
+                }
+            } catch (t: Throwable) {
+                FetchOutcome(targetName, label, null, shortError(t))
+            }
+        }
+
+    private fun amsatCatalogNorads(): List<Int> {
+        val names = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
+        return names.mapNotNull { it.noradCatId }.distinct()
     }
 
     private fun shortError(t: Throwable): String = when (t) {
@@ -311,6 +422,7 @@ class SatelliteRepository(context: Context) {
         val activeGp = decodeJsonArrayEntries<OrbitMeanElementsMessage>(json, readSource("gp_active.json"))
         val satnogsTles = decode<List<SatnogsTleItem>>(readSource("tles.json"), emptyList())
             .mapNotNull { it.toOrbitMeanElements() }
+        val spaceTrackTles = parseTleSet(readSource("space_track.tle"))
         val amsatGpNames = decodeJsonArrayEntries<AmsatGpName>(json, readSource("gp_amsat.json"))
             .mapNotNull { item ->
                 val id = item.noradCatId ?: return@mapNotNull null
@@ -321,7 +433,7 @@ class SatelliteRepository(context: Context) {
         // distribution. Duplicate NORAD ids keep whichever element set has the
         // newer epoch. This keeps the library usable for objects that are no
         // longer listed in CelesTrak's amateur group, including 6-digit ids.
-        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp + satnogsTles)
+        val gpByNorad = (celestrakGp + amsatGp + weatherGp + stationsGp + cubesatGp + activeGp + satnogsTles + spaceTrackTles)
             .filter { it.noradCatId > 0 }
             .groupBy { it.noradCatId.toInt() }
         val gp = gpByNorad.values.mapNotNull { candidates -> candidates.maxByOrNull { it.epoch } }
@@ -523,6 +635,8 @@ class SatelliteRepository(context: Context) {
         private const val AMSAT_SUMMARY_URL = "https://www.amsat.org/status/api/v1/summary.php?hours=24"
         private const val SATNOGS_TX_URL = "https://db.satnogs.org/api/transmitters/?alive=true"
         private const val SATNOGS_TLE_URL = "https://db.satnogs.org/api/tle/?format=json"
+        private const val SPACE_TRACK_LOGIN_URL = "https://www.space-track.org/ajaxauth/login"
+        private const val SPACE_TRACK_GP_URL = "https://www.space-track.org/basicspacedata/query/class/gp/NORAD_CAT_ID"
         private const val AMSAT_SUBMIT_REPORT_URL = "https://status.amsat.org/api/v1/reports.php"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
@@ -534,6 +648,7 @@ class SatelliteRepository(context: Context) {
         private const val TX_MIN_INTERVAL_MS = 60 * 60 * 1000L
         private const val TLE_TTL_MS = 6 * 60 * 60 * 1000L
         private const val TLE_MIN_INTERVAL_MS = 15 * 60 * 1000L
+        private const val SPACE_TRACK_TTL_MS = 60 * 60 * 1000L
         private const val ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000L
 
         private const val KEY_LAST_GP = "last_gp_fetch"
@@ -541,5 +656,6 @@ class SatelliteRepository(context: Context) {
         private const val KEY_LAST_REPORTS = "last_reports_fetch"
         private const val KEY_LAST_TX = "last_tx_fetch"
         private const val KEY_LAST_TLE = "last_tle_fetch"
+        private const val KEY_LAST_SPACE_TRACK = "last_space_track_fetch"
     }
 }

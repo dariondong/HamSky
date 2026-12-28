@@ -102,6 +102,7 @@ fun MeScreen(
     onSetLiveActivity: (Boolean) -> Unit,
     onPreviewLiveNotification: () -> Unit,
     onOpenAbout: () -> Unit,
+    onSetSpaceTrack: (String, String) -> Unit,
     onTestNotification: () -> Unit,
     onSetLeadMinutes: (Int) -> Unit,
     onSetMinElevation: (Int) -> Unit,
@@ -122,6 +123,7 @@ fun MeScreen(
     var showAvatarMenu by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
     var showAiLog by remember { mutableStateOf(false) }
+    var showSpaceTrack by remember { mutableStateOf(false) }
     var showLead by remember { mutableStateOf(false) }
     var showElevation by remember { mutableStateOf(false) }
     var showScope by remember { mutableStateOf(false) }
@@ -355,6 +357,14 @@ fun MeScreen(
                 )
                 CardDivider()
                 SettingRow(
+                    title = "Space-Track 账号",
+                    subtitle = "可选；有更新 GP 时按最新历元合并（需要 Space-Track 账号）",
+                    value = if (settings.spaceTrackUser.isBlank()) "未配置" else "已配置",
+                    valueColor = if (settings.spaceTrackUser.isBlank()) QqAmber else QqGreen,
+                    onClick = { showSpaceTrack = true },
+                )
+                CardDivider()
+                SettingRow(
                     title = "轨道数据",
                     value = fetchTime(ui.gpFetchedAtMs),
                 )
@@ -441,6 +451,16 @@ fun MeScreen(
             onSave = { base, model, key ->
                 onSetAiConfig(base, model, key)
                 showAi = false
+            },
+        )
+    }
+    if (showSpaceTrack) {
+        SpaceTrackDialog(
+            settings = settings,
+            onDismiss = { showSpaceTrack = false },
+            onSave = { user, password ->
+                onSetSpaceTrack(user, password)
+                showSpaceTrack = false
             },
         )
     }
@@ -861,6 +881,68 @@ private fun AiDialog(
                     else -> onSave(base, selectedModel, key)
                 }
             }) { Text("保存") }
+        }
+    }
+}
+
+@Composable
+private fun SpaceTrackDialog(
+    settings: UserSettings,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var user by remember { mutableStateOf(settings.spaceTrackUser) }
+    var password by remember { mutableStateOf(settings.spaceTrackPassword) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    MeDialog(title = "Space-Track", onDismiss = onDismiss) {
+        Text(
+            "启用后，HamSky 会登录 Space-Track，只查询 AMSAT 无线电卫星的 GP 数据，并与 CelesTrak、AMSAT、SatNOGS 按最新历元合并。账号和密码只保存在本机，不会写入日志或 AI 请求。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = user,
+            onValueChange = { user = it },
+            label = { Text("Space-Track 邮箱") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("密码") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "留空保存可关闭 Space-Track 源。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (error != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(error!!, style = MaterialTheme.typography.labelSmall, color = QqRed)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("取消") }
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = {
+                val cleanUser = user.trim()
+                val cleanPassword = password.trim()
+                when {
+                    cleanUser.isBlank() && cleanPassword.isBlank() -> onSave("", "")
+                    cleanUser.isBlank() || cleanPassword.isBlank() -> error = "邮箱和密码需要同时填写，或者同时清空关闭"
+                    else -> onSave(cleanUser, cleanPassword)
+                }
+            }) { Text("保存并刷新") }
         }
     }
 }

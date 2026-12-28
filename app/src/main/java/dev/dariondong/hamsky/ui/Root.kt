@@ -326,6 +326,7 @@ private fun MainTabs(
                     onSetLiveActivity = viewModel::setLiveActivityEnabled,
                     onPreviewLiveNotification = viewModel::previewLiveNotification,
                     onOpenAbout = viewModel::openAbout,
+                    onSetSpaceTrack = viewModel::setSpaceTrack,
                     onTestNotification = onTestNotification,
                     onSetLeadMinutes = viewModel::setLeadMinutes,
                     onSetMinElevation = viewModel::setMinElevation,

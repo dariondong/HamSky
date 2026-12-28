@@ -128,6 +128,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         AboutLine("听况与报告", "AMSAT Status API")
                         AboutLine("频率与模式", "SatNOGS DB")
                         AboutLine("轨道补充", "SatNOGS TLE")
+                        AboutLine("可选账号", "Space-Track")
                         AboutLine("地图轮廓", "Natural Earth")
                         AboutLine("资讯", "AMSAT · AMSAT-UK")
                     }

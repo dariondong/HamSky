@@ -247,6 +247,8 @@ data class UserSettings(
     val aiActivitiesJson: String = "",
     val aiActivitiesAtMs: Long = 0L,
     val aiActivityTrace: String = "",
+    val spaceTrackUser: String = "",
+    val spaceTrackPassword: String = "",
 )
 
 @Serializable

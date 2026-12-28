@@ -65,7 +65,7 @@ class HamSkyApp : Application() {
 
 class AppGraph(context: Context) {
     val settingsStore = SettingsStore(context)
-    val repository = SatelliteRepository(context)
+    val repository = SatelliteRepository(context, settingsStore)
     val rssRepository = RssRepository(context)
     val alarmScheduler = PassAlarmScheduler(context)
     val aiClient: AiClient by lazy { AiClient() }

@@ -60,3 +60,33 @@ private fun parseTleExponent(raw: String): Double {
     val mantissa = digits.toDoubleOrNull()?.div(10.0.pow(digits.length)) ?: 0.0
     return sign * mantissa * 10.0.pow(exponent)
 }
+
+/** Parse a Space-Track 2/3-line TLE text response into OMM elements. */
+fun parseTleSet(text: String): List<OrbitMeanElementsMessage> {
+    if (text.isBlank()) return emptyList()
+    val lines = text.lines().map { it.trimEnd() }
+    val result = mutableListOf<OrbitMeanElementsMessage>()
+    var index = 0
+    while (index + 1 < lines.size) {
+        val line1 = lines[index]
+        val line2 = lines[index + 1]
+        if (line1.startsWith("1 ") && line2.startsWith("2 ")) {
+            val name = lines.getOrNull(index - 1)
+                ?.takeIf { !it.startsWith("1 ") && !it.startsWith("2 ") }
+                .orEmpty()
+            val norad = line1.substring(2, 7).trim().toIntOrNull()
+            if (norad != null) {
+                SatnogsTleItem(
+                    tle0 = name,
+                    tle1 = line1,
+                    tle2 = line2,
+                    noradCatId = norad,
+                ).toOrbitMeanElements()?.let { result += it }
+            }
+            index += 2
+        } else {
+            index += 1
+        }
+    }
+    return result
+}
