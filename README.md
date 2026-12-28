@@ -18,15 +18,17 @@
 - RSS 订阅：AMSAT、AMSAT-UK、ARRL 资讯；可逐条调用已配置的 AI 翻译标题和摘要
 - AI 研判：联网刷新公开数据后，调用 OpenAI 兼容接口生成守听建议
 - 个性化：可更换头像；手动经纬度、Maidenhead 网格或前台 GPS 单次定位
-- QQ 9 浅色界面：灰白底、纯色平涂（无渐变）、撞色头像与线性图标；页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
+- QQ 9 浅色界面：灰白底、纯色平涂（无渐变）、首字母撞色头像；页面/标签/卡片/进度动画；深色模式；Android 8.0+；无广告、无统计 SDK
 
 ## 界面
 
 | 星空 | 过境 | 动态 | 我的 |
 |---|---|---|---|
 | ![星空](docs/screenshots/home.png) | ![过境](docs/screenshots/passes.png) | ![动态](docs/screenshots/feed.png) | ![我的](docs/screenshots/me.png) |
+| 卫星库 | 卫星详情 | 卫星轨迹 | RSS 订阅 |
+| ![卫星库](docs/screenshots/catalog.png) | ![卫星详情](docs/screenshots/detail.png) | ![卫星轨迹](docs/screenshots/map.png) | ![RSS 订阅](docs/screenshots/rss.png) |
 
-参考 QQ 的蓝白配色、大圆角卡片、胶囊标签与底部四栏导航；所有图标为 Material Icons 或项目自绘，不使用腾讯素材。本项目与腾讯、AMSAT、SatNOGS、CelesTrak 均无隶属关系。
+参考 QQ 9 浅色界面的灰白底、白卡片、首字母头像与底部四栏导航；所有图标为 Material Icons 或项目自绘，不使用腾讯素材。本项目与腾讯、AMSAT、SatNOGS、CelesTrak 均无隶属关系。
 
 ## 下载
 
