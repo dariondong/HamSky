@@ -528,7 +528,7 @@ private fun DeskEarth(
                 .pointerInput(focusSatellite?.noradId) {
                     var dragLon = 0.0
                     var dragLat = 0.0
-                    val radiusPx = max(1f, min(size.width, size.height) * 0.37f)
+                    val radiusPx = max(1f, min(size.width, size.height) * 0.44f)
                     detectDragGestures(
                         onDragStart = { _ ->
                             val center = manual.value ?: latestBase.value
@@ -545,8 +545,8 @@ private fun DeskEarth(
                     )
                 },
         ) {
-            val radius = min(size.width, size.height) * 0.37f
-            val center = Offset(size.width * 0.50f, size.height * 0.43f)
+            val radius = min(size.width, size.height) * 0.44f
+            val center = Offset(size.width * 0.50f, size.height * 0.46f)
             val centerLon = baseCenter.lon
             val centerLat = baseCenter.lat
             if (earthShader != null && earthBitmap != null) {
