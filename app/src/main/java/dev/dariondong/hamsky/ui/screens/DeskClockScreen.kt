@@ -178,14 +178,6 @@ fun DeskClockScreen(onClose: () -> Unit) {
                 ) {
                 Column {
                     Text(
-                        text = "HAMSKY · DESK CLOCK",
-                        color = DeskBlue,
-                        fontSize = 12.sp,
-                        letterSpacing = 2.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Text(
                         text = callsign,
                         color = DeskText,
                         fontSize = 34.sp,
@@ -217,20 +209,6 @@ fun DeskClockScreen(onClose: () -> Unit) {
                         text = locationText,
                         color = DeskMuted.copy(alpha = 0.78f),
                         fontSize = 13.sp,
-                    )
-                }
-                Column {
-                    Text(
-                        text = when {
-                            !passesReady -> "正在计算星空…"
-                            current != null -> "当前跟踪 ${current.satelliteName}"
-                            next != null -> "等待 ${next.satelliteName} 过境"
-                            else -> "等待下一颗卫星"
-                        },
-                        color = DeskMuted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 }
