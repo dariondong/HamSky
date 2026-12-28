@@ -4,7 +4,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/dariondong/HamSky)](https://github.com/dariondong/HamSky/releases/latest)
 [![License](https://img.shields.io/github/license/dariondong/HamSky)](LICENSE)
 
-业余无线电卫星活动 Android 客户端。原生 Kotlin + Jetpack Compose，本地计算过境，系统通知提醒，聚合 AMSAT / SatNOGS / CelesTrak 公开数据。
+业余无线电卫星活动 Android 客户端。原生 Kotlin + Jetpack Compose，本地计算过境，系统通知提醒，聚合 AMSAT / AMSAT GP / SatNOGS / CelesTrak 公开数据。
 
 ## 功能
 
@@ -52,7 +52,7 @@
 | [Natural Earth](https://www.naturalearthdata.com/) | 离线世界陆地轮廓（1:110m） |
 | [AMSAT](https://www.amsat.org/feed/) / [AMSAT-UK](https://amsat-uk.org/feed/) / [ARRL](https://www.arrl.org/arrl.rss) | RSS 资讯订阅 |
 
-轨道、听况、频率与 RSS 数据均缓存到本机；首次启动带离线快照。数据归属与许可见 [NOTICE.md](NOTICE.md)。
+轨道、听况、频率与 RSS 数据均缓存到本机；卫星轨道与发射机带内置离线快照。数据归属与许可见 [NOTICE.md](NOTICE.md)。
 
 ## 架构
 
@@ -66,7 +66,7 @@ app/src/main/java/dev/dariondong/hamsky/
   util/       时间、网格、频率格式、权限与定位
 ```
 
-流程：`Repository` 拉取并缓存公开数据 → `PassEngine` 计算过境 → `MainViewModel` 驱动 Compose 界面，`PassAlarmScheduler` 注册系统提醒。后台每 6 小时刷新一次并重建滚动过境提醒。
+流程：`Repository` 拉取并缓存公开数据 → `PassEngine` 计算过境 → `MainViewModel` 驱动 Compose 界面，`PassAlarmScheduler` 注册系统提醒。后台约每 6 小时刷新一次并重建滚动过境提醒，约每 15 分钟检查关注卫星的新听况；RSS 在进入订阅页时更新并缓存，AI 译文也保存在本机。
 
 ## 构建
 
@@ -107,7 +107,7 @@ APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
 ## 隐私
 
-位置、呼号、关注列表和 AI Key 都只保存在本机；不开启系统备份；AI 请求直接发送到用户配置的服务商。
+位置、呼号、关注列表、头像、RSS 缓存和 AI 译文都只保存在本机；不开启系统备份。AI 研判/翻译请求直接发送到用户配置的服务商；RSS 由手机直接访问发布源。
 
 ## 已知限制
 

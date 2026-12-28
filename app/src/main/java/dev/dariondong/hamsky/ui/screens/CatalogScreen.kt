@@ -1,6 +1,5 @@
 package dev.dariondong.hamsky.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -117,8 +116,7 @@ fun CatalogScreen(
                     .height(44.dp)
                     .clip(CircleShape),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 BasicTextField(
                     value = query,
@@ -179,7 +177,7 @@ fun CatalogScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("卫星库", style = MaterialTheme.typography.headlineMedium)
+                Text("卫星库", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "${filtered.size} 颗",

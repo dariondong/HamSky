@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,14 +42,15 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -87,7 +90,6 @@ import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.ui.AppTab
 import dev.dariondong.hamsky.ui.theme.QqAmber
 import dev.dariondong.hamsky.ui.theme.QqBlue
-import dev.dariondong.hamsky.ui.theme.QqBlueDeep
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.activityShortLabel
@@ -114,6 +116,20 @@ fun rememberNow(intervalMs: Long = 1_000L): State<Long> =
             delay(intervalMs)
         }
     }
+
+private val QqAvatarPalette = listOf(
+    QqBlue,
+    QqGreen,
+    QqAmber,
+    QqViolet,
+    Color(0xFFFF5C8A),
+    Color(0xFF00B8D9),
+)
+
+internal fun avatarColor(seed: Int): Color =
+    QqAvatarPalette[(seed and 0x7FFFFFFF) % QqAvatarPalette.size]
+
+internal fun avatarColor(seed: String): Color = avatarColor(seed.hashCode())
 
 @Composable
 fun QqTag(
@@ -255,7 +271,7 @@ fun SoftCard(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = border,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
         Column(Modifier.padding(contentPadding), content = content)
@@ -293,18 +309,11 @@ fun SectionHeader(
 
 @Composable
 fun SatelliteBadge(noradId: Int, size: Dp = 46.dp, modifier: Modifier = Modifier) {
-    val palettes = listOf(
-        listOf(QqBlue, QqBlueDeep),
-        listOf(QqBlueDeep, QqViolet),
-        listOf(QqBlue, Color(0xFF38BDF8)),
-        listOf(Color(0xFF60A5FA), QqBlueDeep),
-    )
-    val colors = palettes[(noradId and 0x7FFFFFFF) % palettes.size]
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Brush.linearGradient(colors)),
+            .background(avatarColor(noradId)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -334,6 +343,7 @@ fun ProfileAvatar(
         }
     }
     val initial = callsign.take(2).uppercase().ifBlank { "AM" }
+    val fallbackColor = remember(callsign) { avatarColor(callsign) }
     val fontSize = with(LocalDensity.current) { (size.value * 0.34f).sp }
     val clickModifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
     Box(
@@ -355,7 +365,7 @@ fun ProfileAvatar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Brush.linearGradient(listOf(QqBlue, QqBlueDeep))),
+                        .background(fallbackColor),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -482,32 +492,78 @@ fun ErrorBanner(
 
 @Composable
 fun QqBottomBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-        ) {
-            AppTab.entries.forEach { tab ->
-                val icon = when (tab) {
-                    AppTab.HOME -> Icons.Default.Home
-                    AppTab.PASS -> Icons.Default.DateRange
-                    AppTab.FEED -> Icons.Default.Notifications
-                    AppTab.ME -> Icons.Default.Person
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppTab.entries.forEach { tab ->
+                    val isSelected = selected == tab
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(180),
+                        label = "tabColor",
+                    )
+                    val scale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.06f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                        label = "tabScale",
+                    )
+                    val icon = when (tab) {
+                        AppTab.HOME -> if (isSelected) Icons.Default.Home else Icons.Outlined.Home
+                        AppTab.PASS -> if (isSelected) Icons.Default.DateRange else Icons.Outlined.DateRange
+                        AppTab.FEED -> if (isSelected) Icons.Default.Notifications else Icons.Outlined.Notifications
+                        AppTab.ME -> if (isSelected) Icons.Default.Person else Icons.Outlined.Person
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .selectable(
+                                selected = isSelected,
+                                onClick = { onSelect(tab) },
+                                role = Role.Tab,
+                            )
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(23.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = contentColor,
+                        )
+                    }
                 }
-                NavigationBarItem(
-                    selected = selected == tab,
-                    onClick = { onSelect(tab) },
-                    icon = { Icon(icon, contentDescription = tab.label) },
-                    label = { Text(tab.label) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = QqBlue,
-                        selectedTextColor = QqBlue,
-                        indicatorColor = QqBlue.copy(alpha = 0.14f),
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
             }
         }
     }

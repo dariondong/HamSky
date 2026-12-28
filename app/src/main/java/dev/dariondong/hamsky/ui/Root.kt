@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -65,8 +64,6 @@ import dev.dariondong.hamsky.ui.screens.MeScreen
 import dev.dariondong.hamsky.ui.screens.PassScreen
 import dev.dariondong.hamsky.ui.theme.HamSkyTheme
 import dev.dariondong.hamsky.ui.theme.QqBlue
-import dev.dariondong.hamsky.ui.theme.QqBlueDeep
-import dev.dariondong.hamsky.ui.theme.QqSky
 import dev.dariondong.hamsky.util.PermissionSnapshot
 import dev.dariondong.hamsky.util.readPermissions
 
@@ -319,15 +316,15 @@ private fun LoadingScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
                     .size(88.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(QqBlueDeep, QqBlue, QqSky))),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(QqBlue),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

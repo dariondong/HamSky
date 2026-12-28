@@ -1,17 +1,12 @@
 package dev.dariondong.hamsky.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,11 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import dev.dariondong.hamsky.R
 import dev.dariondong.hamsky.data.ActivityLevel
 import dev.dariondong.hamsky.data.PassWindow
 import dev.dariondong.hamsky.data.SatInfo
@@ -66,12 +61,13 @@ import dev.dariondong.hamsky.ui.components.EmptyState
 import dev.dariondong.hamsky.ui.components.PassCard
 import dev.dariondong.hamsky.ui.components.ProfileAvatar
 import dev.dariondong.hamsky.ui.components.QqChoiceChip
+import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.SatelliteRow
+import dev.dariondong.hamsky.ui.components.SoftCard
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
-import dev.dariondong.hamsky.ui.theme.QqBlueDeep
-import dev.dariondong.hamsky.ui.theme.QqSky
+import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.util.PermissionSnapshot
 import dev.dariondong.hamsky.util.clockText
 import dev.dariondong.hamsky.util.countdownText
@@ -342,8 +338,7 @@ private fun HomeHeader(
                 .clip(CircleShape)
                 .clickable { onOpenCatalog() },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shadowElevation = 0.dp,
         ) {
             Row(
@@ -391,159 +386,132 @@ private fun HeroCard(
     }
     val pass = current ?: next
     val activeNow = current != null
-    val shape = RoundedCornerShape(28.dp)
-    val pulse by rememberInfiniteTransition(label = "livePulse").animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "livePulseAlpha",
-    )
+    val status = when {
+        !passesReady -> "正在计算星空"
+        activeNow -> "正在过境"
+        pass != null -> "下一场过境"
+        else -> "静候下一颗卫星"
+    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(QqBlueDeep, QqBlue, QqSky)))
-            .clickable(enabled = pass != null) { pass?.let { onOpenSatellite(it.noradId) } },
+    SoftCard(
+        onClick = pass?.let { selected -> { onOpenSatellite(selected.noradId) } },
+        contentPadding = PaddingValues(16.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 42.dp, y = (-55).dp)
-                .size(170.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = (-38).dp, y = 52.dp)
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(QqBlue),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_satellite),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(25.dp),
+                )
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (activeNow) QqGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     text = when {
-                        !passesReady -> "正在计算星空"
-                        activeNow -> "正在过境"
-                        pass != null -> "下一场过境"
-                        else -> "静候下一颗卫星"
+                        pass != null -> pass.satelliteName
+                        passesReady -> "没有过境"
+                        else -> "请稍候…"
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.86f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.weight(1f))
-                if (activeNow) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f + pulse * 0.13f))
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = "LIVE",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
             }
+            if (activeNow) {
+                QqTag("LIVE", QqGreen, filled = true)
+            }
+        }
 
-            if (pass == null) {
-                Text(
-                    text = if (passesReady) "没有过境" else "请稍候…",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
+        Spacer(Modifier.height(8.dp))
+        if (pass == null) {
+            Text(
+                text = if (passesReady) {
+                    "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
+                } else {
+                    "正在计算未来 48 小时的过境。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(
+                text = buildString {
+                    append(pass.aosMs.dayLabel(now)).append(' ').append(pass.aosMs.clockText())
+                    append("–").append(pass.losMs.clockText())
+                    append(" · 最高 ").append(elevationText(pass.maxElevation))
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
+            if (radio.isNotBlank()) {
+                Spacer(Modifier.height(5.dp))
+                QqTag(radio, QqBlue)
+            }
+            Spacer(Modifier.height(9.dp))
+            if (activeNow) {
+                val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                val progress by animateFloatAsState(
+                    targetValue = fraction,
+                    animationSpec = tween(700),
+                    label = "passProgress",
                 )
-                Text(
-                    text = if (passesReady) {
-                        "未来 48 小时没有高于 ${minElevation}° 的过境，试试降低最低仰角。"
-                    } else {
-                        "正在计算未来 48 小时的过境。"
-                    },
-                    color = Color.White.copy(alpha = 0.86f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Text(
-                    text = pass.satelliteName,
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = buildString {
-                        append(pass.aosMs.dayLabel(now)).append(' ').append(pass.aosMs.clockText())
-                        append("–").append(pass.losMs.clockText())
-                        append(" · 最高 ").append(elevationText(pass.maxElevation))
-                    },
-                    color = Color.White.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
-                if (radio.isNotBlank()) {
-                    Text(
-                        text = radio,
-                        color = Color.White.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-                if (activeNow) {
-                    val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    val progress by animateFloatAsState(
-                        targetValue = fraction,
-                        animationSpec = tween(700),
-                        label = "passProgress",
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(progress)
                             .height(5.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.24f)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progress)
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(Color.White),
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "还剩 ${remainingText(now, pass.losMs)}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "查看卫星  ›",
-                            color = Color.White.copy(alpha = 0.92f),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                } else {
+                            .background(QqBlue),
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${countdownText(pass.aosMs, now)}开始",
-                        color = Color.White,
+                        text = "还剩 ${remainingText(now, pass.losMs)}",
+                        color = QqBlue,
                         style = MaterialTheme.typography.titleSmall,
                     )
+                    Spacer(Modifier.weight(1f))
                     Text(
                         text = "查看卫星  ›",
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${countdownText(pass.aosMs, now)}开始",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "查看卫星  ›",
+                        color = QqBlue,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }

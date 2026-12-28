@@ -71,20 +71,25 @@ fun MapScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "返回",
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text("卫星轨迹", style = MaterialTheme.typography.titleMedium)
                 if (sat != null) {
                     Text(

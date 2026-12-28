@@ -26,9 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,9 +66,9 @@ import dev.dariondong.hamsky.ui.components.QqTag
 import dev.dariondong.hamsky.ui.components.ReportStatusChip
 import dev.dariondong.hamsky.ui.components.SectionHeader
 import dev.dariondong.hamsky.ui.components.SoftCard
+import dev.dariondong.hamsky.ui.components.avatarColor
 import dev.dariondong.hamsky.ui.components.rememberNow
 import dev.dariondong.hamsky.ui.theme.QqBlue
-import dev.dariondong.hamsky.ui.theme.QqBlueDeep
 import dev.dariondong.hamsky.ui.theme.QqGreen
 import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.clockText
@@ -110,22 +110,23 @@ fun FeedScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 4.dp, end = 4.dp, top = 2.dp),
         ) {
             Text(
-                text = "电波动态",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
+                text = "动态",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.Center),
             )
             IconButton(
                 onClick = {
                     if (section == FeedSection.NEWS) onRefreshNews(true) else onRefreshReports()
                 },
                 enabled = !reportsLoading && !newsLoading,
+                modifier = Modifier.align(Alignment.CenterEnd),
             ) {
                 if (reportsLoading || newsLoading) {
                     CircularProgressIndicator(
@@ -134,7 +135,11 @@ fun FeedScreen(
                         color = QqBlue,
                     )
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", tint = QqBlue)
+                    Icon(
+                        Icons.Outlined.Refresh,
+                        contentDescription = "刷新",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }
@@ -513,7 +518,7 @@ private fun AiCard(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(QqBlue, QqViolet))),
+                        .background(QqViolet),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("✦", color = Color.White, style = MaterialTheme.typography.titleLarge)
@@ -559,20 +564,20 @@ private fun AiCard(
                     Button(
                         onClick = onAskAi,
                         enabled = !ui.aiLoading,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                     ) {
                         Text(if (hasBriefing) "重新研判" else "联网研判")
                     }
                     OutlinedButton(
                         onClick = onOpenAiSettings,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                     ) {
                         Text("配置")
                     }
                 } else {
                     Button(
                         onClick = onOpenAiSettings,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                     ) {
                         Text("配置 AI")
                     }
@@ -588,11 +593,6 @@ private fun ReportCard(
     now: Long,
     onClick: ((Int) -> Unit)?,
 ) {
-    val avatarColors = remember(report.callsign) {
-        val palettes = listOf(listOf(QqBlue, QqBlueDeep), listOf(QqBlueDeep, QqViolet))
-        val index = (report.callsign.hashCode() and 0x7FFFFFFF) % palettes.size
-        palettes[index]
-    }
     val noradId = report.noradId
     val onCardClick: (() -> Unit)? = if (onClick != null && noradId != null) {
         { onClick(noradId) }
@@ -608,7 +608,7 @@ private fun ReportCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(avatarColors)),
+                    .background(avatarColor(report.callsign)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

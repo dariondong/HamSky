@@ -2,6 +2,7 @@ package dev.dariondong.hamsky.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dariondong.hamsky.data.ActivityLevel
 import dev.dariondong.hamsky.data.PassWindow
@@ -91,22 +93,37 @@ fun PassScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "pass-header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("过境雷达", style = MaterialTheme.typography.headlineMedium)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth()) {
                     Text(
-                        text = "未来 48 小时 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "过境",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.align(Alignment.Center),
                     )
-                }
-                IconButton(onClick = onRefresh, enabled = !ui.refreshing) {
-                    if (ui.refreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = QqBlue)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新过境", tint = QqBlue)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !ui.refreshing,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    ) {
+                        if (ui.refreshing) {
+                            CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = QqBlue)
+                        } else {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = "刷新过境",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
+                Text(
+                    text = "未来 48 小时 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 

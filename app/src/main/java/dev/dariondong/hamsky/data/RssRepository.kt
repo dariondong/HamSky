@@ -211,11 +211,17 @@ class RssRepository(context: Context) {
 
     private fun cleanText(input: String): String {
         if (input.isBlank()) return ""
+        // Keep a space where block tags separated paragraphs; otherwise
+        // "ANS-361" + "December 27" would render as "ANS-361December 27".
+        val spacedHtml = input
+            .replace(Regex("(?i)<br\\s*/?>"), " ")
+            .replace(Regex("(?i)</(p|div|li|tr|h[1-6])>"), " ")
+            .replace(Regex("(?i)<li[^>]*>"), "• ")
         val text = if (Build.VERSION.SDK_INT >= 24) {
-            Html.fromHtml(input, Html.FROM_HTML_MODE_LEGACY).toString()
+            Html.fromHtml(spacedHtml, Html.FROM_HTML_MODE_LEGACY).toString()
         } else {
             @Suppress("DEPRECATION")
-            Html.fromHtml(input).toString()
+            Html.fromHtml(spacedHtml).toString()
         }
         return text.replace(Regex("\\s+"), " ").trim()
     }
