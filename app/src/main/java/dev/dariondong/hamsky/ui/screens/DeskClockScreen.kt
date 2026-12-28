@@ -440,9 +440,9 @@ private fun DeskEarth(
         }
         val radius = min(size.width, size.height) * 0.415f
         val center = Offset(size.width * 0.48f, size.height * 0.44f)
-        val centerLon = focus?.longitudeDeg
+        val centerLon = focus?.lon
             ?: (((now / 1000L) % 1440L) * 0.25 - 180.0)
-        val centerLat = (focus?.latitudeDeg ?: 14.0).coerceIn(-58.0, 58.0)
+        val centerLat = (focus?.lat ?: 14.0).coerceIn(-58.0, 58.0)
         val cLat = Math.toRadians(centerLat)
         val cosC = cos(cLat)
         val sinC = sin(cLat)
@@ -540,7 +540,7 @@ private fun DeskEarth(
 
         // Observer location.
         if (observer != null) {
-            val projected = project(observer.longitudeDeg, observer.latitudeDeg)
+            val projected = project(observer.lon, observer.lat)
             if (projected != null) {
                 drawCircle(Color(0xFFFFB347), radius = 4.5f, center = Offset(projected.first, projected.second))
                 drawCircle(
