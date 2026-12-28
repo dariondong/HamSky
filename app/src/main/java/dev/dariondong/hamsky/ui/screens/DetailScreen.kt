@@ -112,6 +112,12 @@ fun DetailScreen(
     val context = LocalContext.current
     var showReport by remember { mutableStateOf(false) }
     var showPassPicker by remember { mutableStateOf(false) }
+    val now by rememberNow(intervalMs = 30_000L)
+    val passesForSat = remember(ui.passes, sat?.noradId, now) {
+        sat?.let { current ->
+            ui.passes.filter { it.noradId == current.noradId && it.losMs > now }.sortedBy { it.aosMs }
+        }.orEmpty()
+    }
 
     Column(
         modifier = modifier
@@ -160,10 +166,6 @@ fun DetailScreen(
             return@Column
         }
 
-        val now by rememberNow(intervalMs = 30_000L)
-        val passesForSat = remember(ui.passes, sat.noradId, now) {
-            ui.passes.filter { it.noradId == sat.noradId && it.losMs > now }.sortedBy { it.aosMs }
-        }
         val satelliteReports = remember(ui.reports, sat.noradId) {
             ui.reports.filter { it.noradId == sat.noradId }
         }
