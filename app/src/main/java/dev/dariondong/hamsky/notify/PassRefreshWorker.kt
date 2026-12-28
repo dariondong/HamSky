@@ -29,6 +29,10 @@ class PassRefreshWorker(
                 return if (runAttemptCount < 3) Result.retry() else Result.failure()
             }
             val settings = graph.settingsStore.settings.value
+            if (settings.locationSource == "unset") {
+                graph.alarmScheduler.reschedule(emptyList(), settings)
+                return Result.success()
+            }
             val now = System.currentTimeMillis()
             val passes = PassEngine.compute(
                 satellites = PassEngine.forFavorites(snapshot.satellites, settings.favorites),

@@ -127,7 +127,8 @@ fun HamSkyRoot(viewModel: MainViewModel) {
 
     HamSkyTheme {
         BackHandler(
-            enabled = ui.mapOpen || ui.selectedNorad != null || ui.catalogOpen || ui.tab != AppTab.HOME,
+            enabled = ui.settings.onboardingCompleted &&
+                (ui.mapOpen || ui.selectedNorad != null || ui.catalogOpen || ui.tab != AppTab.HOME),
         ) {
             when {
                 ui.mapOpen -> viewModel.closeMap()
@@ -151,7 +152,18 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready,
+                visible = ui.ready && !ui.settings.onboardingCompleted,
+                enter = fadeIn(tween(260)),
+                exit = fadeOut(tween(200)),
+            ) {
+                OnboardingScreen(
+                    settings = ui.settings,
+                    onComplete = viewModel::completeOnboarding,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = ui.ready && ui.settings.onboardingCompleted,
                 enter = fadeIn(tween(360)) + scaleIn(
                     initialScale = 0.97f,
                     animationSpec = tween(360),
@@ -172,7 +184,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.catalogOpen,
+                visible = ui.ready && ui.settings.onboardingCompleted && ui.catalogOpen,
                 enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -185,7 +197,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.selectedNorad != null,
+                visible = ui.ready && ui.settings.onboardingCompleted && ui.selectedNorad != null,
                 enter = slideInHorizontally(tween(310)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {
@@ -201,7 +213,7 @@ fun HamSkyRoot(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = ui.ready && ui.mapOpen && ui.selectedNorad != null,
+                visible = ui.ready && ui.settings.onboardingCompleted && ui.mapOpen && ui.selectedNorad != null,
                 enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(260)) { it } + fadeOut(tween(200)),
             ) {

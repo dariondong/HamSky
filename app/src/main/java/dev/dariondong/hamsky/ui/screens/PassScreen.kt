@@ -138,7 +138,11 @@ fun PassScreen(
                     }
                 }
                 Text(
-                    text = "未来 48 小时 · 只看已关注卫星 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}",
+                    text = if (ui.settings.locationSource == "unset") {
+                        "未来 48 小时 · 只看已关注卫星 · 未设置位置（在「我的」设置）"
+                    } else {
+                        "未来 48 小时 · 只看已关注卫星 · ${ui.settings.locationLabel} · ${latLonToMaidenhead(ui.settings.observerLat, ui.settings.observerLon)}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -216,11 +220,13 @@ fun PassScreen(
                 EmptyState(
                     title = when {
                         !ui.passesReady -> "正在计算过境"
+                        ui.settings.locationSource == "unset" -> "还没有设置位置"
                         ui.settings.favorites.isEmpty() -> "还没有关注卫星"
                         else -> "没有符合条件的过境"
                     },
                     message = when {
                         !ui.passesReady -> "正在计算未来 48 小时的过境。"
+                        ui.settings.locationSource == "unset" -> "在「我的」设置网格、经纬度或 GPS 后才会计算过境。"
                         ui.settings.favorites.isEmpty() -> "从卫星库选择卫星并关注，过境列表只显示这些卫星。"
                         dateFilter != DateFilter.ALL -> "换一个日期，或降低最低仰角再试试。"
                         onlyActive -> "当前没有活跃的低轨过境。"

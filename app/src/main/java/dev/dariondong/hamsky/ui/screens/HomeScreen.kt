@@ -137,7 +137,11 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${settings.locationLabel} · ${latLonToMaidenhead(settings.observerLat, settings.observerLon)}",
+                    text = if (settings.locationSource == "unset") {
+                        settings.locationLabel
+                    } else {
+                        "${settings.locationLabel} · ${latLonToMaidenhead(settings.observerLat, settings.observerLon)}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

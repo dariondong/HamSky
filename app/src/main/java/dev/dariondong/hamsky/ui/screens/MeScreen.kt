@@ -147,7 +147,11 @@ fun MeScreen(
     val pickAvatar: () -> Unit = {
         avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
-    val grid = latLonToMaidenhead(settings.observerLat, settings.observerLon)
+    val grid = if (settings.locationSource == "unset") {
+        ""
+    } else {
+        latLonToMaidenhead(settings.observerLat, settings.observerLon)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -508,7 +512,7 @@ private fun ProfileCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${settings.locationLabel} · $grid",
+                    text = if (grid.isBlank()) settings.locationLabel else "${settings.locationLabel} · $grid",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -731,7 +735,7 @@ private fun CallsignDialog(
             value = value,
             onValueChange = { value = it.uppercase(Locale.US).take(12) },
             label = { Text("呼号") },
-            placeholder = { Text("例如 BG7LZQ") },
+            placeholder = { Text("例如 N0CALL") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

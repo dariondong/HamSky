@@ -117,8 +117,7 @@ fun FeedScreen(
     val now by rememberNow(intervalMs = 30_000L)
     val reportsLoading = section == FeedSection.REPORTS && ui.refreshing
     val newsLoading = section == FeedSection.NEWS && news.loading
-    val activityLoading = section == FeedSection.ACTIVITY && ui.aiLoading
-    val loading = reportsLoading || newsLoading || activityLoading
+    val loading = reportsLoading || newsLoading
 
     LaunchedEffect(section) {
         if (section == FeedSection.NEWS) onRefreshNews(false)
@@ -136,29 +135,27 @@ fun FeedScreen(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center),
             )
-            IconButton(
-                onClick = {
-                    when (section) {
-                        FeedSection.NEWS -> onRefreshNews(true)
-                        FeedSection.ACTIVITY -> onAskActivities()
-                        else -> onRefreshReports()
+            if (section != FeedSection.ACTIVITY) {
+                IconButton(
+                    onClick = {
+                        if (section == FeedSection.NEWS) onRefreshNews(true) else onRefreshReports()
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(19.dp),
+                            strokeWidth = 2.dp,
+                            color = QqBlue,
+                        )
+                    } else {
+                        Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = "刷新",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
-                },
-                enabled = !loading,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(19.dp),
-                        strokeWidth = 2.dp,
-                        color = QqBlue,
-                    )
-                } else {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = "刷新",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
                 }
             }
         }
@@ -345,21 +342,21 @@ private fun ActivityPage(
             SectionHeader(
                 title = "卫星活动",
                 trailing = when {
-                    ui.aiLoading -> "更新中…"
+                    ui.aiActivityLoading -> "更新中…"
                     !hasKey -> "配置 AI"
                     else -> "AI 联网"
                 },
                 onTrailingClick = when {
-                    ui.aiLoading -> null
+                    ui.aiActivityLoading -> null
                     !hasKey -> onOpenAiSettings
                     else -> onAskActivities
                 },
             )
         }
-        if (ui.aiError != null) {
+        if (ui.aiActivityError != null) {
             item(key = "activity-error") {
                 ErrorBanner(
-                    message = ui.aiError.orEmpty(),
+                    message = ui.aiActivityError.orEmpty(),
                     onRetry = if (hasKey) onAskActivities else null,
                 )
             }

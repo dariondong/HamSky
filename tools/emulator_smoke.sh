@@ -94,6 +94,27 @@ sleep 6
 dismiss_anr
 sleep 2
 
+# First-run OOBE. Use generic demo data only; never real callsign/location.
+if locate_by_text "欢迎使用 HamSky" >/dev/null 2>&1; then
+  shot 00-oobe.png
+  echo "Completing OOBE with generic demo profile"
+  if scroll_and_tap "呼号（可稍后填写）"; then
+    sleep 1
+    adb shell input text "N0CALL"
+    adb shell input keyevent 4
+    sleep 1
+  fi
+  if scroll_and_tap "Maidenhead 网格"; then
+    sleep 1
+    adb shell input text "FN31"
+    adb shell input keyevent 4
+    sleep 1
+  fi
+  if scroll_and_tap "开始使用"; then
+    sleep 4
+  fi
+fi
+
 # Follow the three active satellites so the local alarm scheduled is exercised.
 if tap_by_text "关注 3 颗活跃卫星"; then
   sleep 5

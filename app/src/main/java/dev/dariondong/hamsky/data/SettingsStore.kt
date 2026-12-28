@@ -52,7 +52,8 @@ class SettingsStore(context: Context) {
         observerLon = prefs.getString(KEY_LON, DEFAULT_LON.toString())?.toDoubleOrNull() ?: DEFAULT_LON,
         observerAltM = prefs.getString(KEY_ALT, DEFAULT_ALT.toString())?.toDoubleOrNull() ?: DEFAULT_ALT,
         locationLabel = prefs.getString(KEY_LOCATION_LABEL, DEFAULT_LOCATION_LABEL) ?: DEFAULT_LOCATION_LABEL,
-        locationSource = prefs.getString(KEY_LOCATION_SOURCE, "default") ?: "default",
+        locationSource = prefs.getString(KEY_LOCATION_SOURCE, "unset") ?: "unset",
+        onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false),
         favorites = prefs.getString(KEY_FAVORITES, "")
             ?.split(',')
             ?.mapNotNull { it.trim().toIntOrNull() }
@@ -78,6 +79,10 @@ class SettingsStore(context: Context) {
 
     fun setCallsign(value: String) {
         prefs.edit().putString(KEY_CALLSIGN, value.trim().uppercase()).apply()
+    }
+
+    fun setOnboardingCompleted(done: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, done).apply()
     }
 
     fun setLocation(label: String, lat: Double, lon: Double, altM: Double, source: String) {
@@ -160,11 +165,11 @@ class SettingsStore(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_CALLSIGN = "BG7LZQ"
-        const val DEFAULT_LAT = 21.918
-        const val DEFAULT_LON = 110.853
-        const val DEFAULT_ALT = 30.0
-        const val DEFAULT_LOCATION_LABEL = "广东高州"
+        const val DEFAULT_CALLSIGN = ""
+        const val DEFAULT_LAT = 0.0
+        const val DEFAULT_LON = 0.0
+        const val DEFAULT_ALT = 0.0
+        const val DEFAULT_LOCATION_LABEL = "未设置位置"
         const val DEFAULT_AI_BASE_URL = "https://api.deepseek.com"
         const val DEFAULT_AI_MODEL = "deepseek-flash"
 
@@ -174,6 +179,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ALT = "observer_alt_m"
         private const val KEY_LOCATION_LABEL = "location_label"
         private const val KEY_LOCATION_SOURCE = "location_source"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_FAVORITES = "favorites"
         private const val KEY_LEAD_MINUTES = "lead_minutes"
         private const val KEY_MIN_ELEVATION = "min_elevation"

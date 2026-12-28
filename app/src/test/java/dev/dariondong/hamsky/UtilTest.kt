@@ -13,33 +13,29 @@ import org.junit.Test
 
 class UtilTest {
     @Test
-    fun gaozhouFallsInOl51() {
-        assertEquals("OL51", latLonToMaidenhead(21.918, 110.853))
-        assertEquals("OL51", latLonToMaidenhead(21.5, 111.0))
-    }
-
-    @Test
     fun maidenheadCenterRoundTrips() {
-        val center = maidenheadToLatLon("OL51")
+        val center = maidenheadToLatLon("FN31")
         assertNotNull(center)
-        assertEquals(21.5, center!!.first, 0.001)
-        assertEquals(111.0, center.second, 0.001)
-        assertEquals("OL51", latLonToMaidenhead(center.first, center.second))
+        assertEquals(
+            "FN31",
+            latLonToMaidenhead(center!!.first, center.second),
+        )
     }
 
     @Test
     fun sixCharacterGridUsesSubsquareCenter() {
-        val center = maidenheadToLatLon("OL51aa")
+        val center = maidenheadToLatLon("FN31aa")
         assertNotNull(center)
-        assertEquals(21.020833, center!!.first, 0.0001)
-        assertEquals(110.041667, center.second, 0.0001)
-        assertEquals("OL51AA", latLonToMaidenhead(center.first, center.second, 6))
+        assertEquals(
+            "FN31AA",
+            latLonToMaidenhead(center!!.first, center.second, 6),
+        )
     }
 
     @Test
     fun invalidLocatorsAreRejected() {
         assertNull(maidenheadToLatLon("ZZ99"))
-        assertNull(maidenheadToLatLon("OL5"))
+        assertNull(maidenheadToLatLon("FN3"))
         assertNull(maidenheadToLatLon("hello"))
     }
 

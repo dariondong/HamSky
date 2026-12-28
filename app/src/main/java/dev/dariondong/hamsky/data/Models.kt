@@ -213,12 +213,13 @@ enum class NotifyScope {
 data class UserSettings(
     // Defaults are the station published by this project's author; everything
     // can be changed inside the app.
-    val callsign: String = "BG7LZQ",
-    val observerLat: Double = 21.918,
-    val observerLon: Double = 110.853,
-    val observerAltM: Double = 30.0,
-    val locationLabel: String = "广东高州",
-    val locationSource: String = "default",
+    val callsign: String = "",
+    val observerLat: Double = 0.0,
+    val observerLon: Double = 0.0,
+    val observerAltM: Double = 0.0,
+    val locationLabel: String = "未设置位置",
+    val locationSource: String = "unset",
+    val onboardingCompleted: Boolean = false,
     val favorites: Set<Int> = emptySet(),
     val leadMinutes: Int = 10,
     val minElevation: Int = 10,

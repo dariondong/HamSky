@@ -394,7 +394,7 @@ class AiClient {
         val recentReports = snapshot.reports.take(24)
 
         val sb = StringBuilder()
-        sb.appendLine("【观测站】呼号 ${settings.callsign.ifBlank { "未设置" }}；位置 ${settings.locationLabel}；纬度 ${"%.2f".format(settings.observerLat)}，经度 ${"%.2f".format(settings.observerLon)}")
+        sb.appendLine("【观测站】位置已在本机用于计算过境；以下时间均为本地时间。不向 AI 发送呼号或经纬度。")
         sb.appendLine("【当前时间】本地 ${nowMs.fullDateTimeText()}（UTC ${nowMs.utcDateTimeText()}）")
         if (snapshot.orbitalEpochMs > 0) {
             sb.appendLine("【星历时间】${snapshot.orbitalEpochMs.fullDateTimeText()}；共 ${sats.size} 颗业余卫星")

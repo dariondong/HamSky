@@ -14,6 +14,7 @@ import dev.dariondong.hamsky.data.SatInfo
 import dev.dariondong.hamsky.data.SummaryInfo
 import dev.dariondong.hamsky.data.UserSettings
 import dev.dariondong.hamsky.orbit.PassEngine
+import dev.dariondong.hamsky.util.maidenheadToLatLon
 import dev.dariondong.hamsky.util.mentionedInAi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,6 +56,8 @@ data class UiState(
     val aiDialogRequested: Boolean = false,
     val aiLoading: Boolean = false,
     val aiError: String? = null,
+    val aiActivityLoading: Boolean = false,
+    val aiActivityError: String? = null,
     val orbitalEpochMs: Long = 0L,
     val gpFetchedAtMs: Long = 0L,
     val activityFetchedAtMs: Long = 0L,
@@ -85,6 +88,8 @@ private data class NavState(
 private data class AiUiState(
     val loading: Boolean = false,
     val error: String? = null,
+    val activityLoading: Boolean = false,
+    val activityError: String? = null,
 )
 
 data class NewsState(
@@ -108,6 +113,7 @@ private data class PassInput(
     val altM: Double,
     val minElevation: Int,
     val favorites: Set<Int>,
+    val hasLocation: Boolean,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -177,6 +183,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             aiDialogRequested = nav.aiDialogRequested,
             aiLoading = ai.loading,
             aiError = ai.error,
+            aiActivityLoading = ai.activityLoading,
+            aiActivityError = ai.activityError,
             orbitalEpochMs = snapshot.orbitalEpochMs,
             gpFetchedAtMs = snapshot.gpFetchedAtMs,
             activityFetchedAtMs = snapshot.activityFetchedAtMs,
@@ -224,6 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.observerAltM,
                         it.minElevation,
                         it.favorites,
+                        it.locationSource != "unset",
                     )
                 }.distinctUntilChanged(),
             ) { satellites, input -> satellites to input }
@@ -238,7 +247,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     // Only followed satellites are propagated for passes.
                     // The global catalog stays a searchable library and is
                     // never computed as a whole.
-                    val passSatellites = PassEngine.forFavorites(satellites, input.favorites)
+                    val passSatellites = if (!input.hasLocation) {
+                        emptyList()
+                    } else {
+                        PassEngine.forFavorites(satellites, input.favorites)
+                    }
                     val passes = withContext(Dispatchers.Default) {
                         PassEngine.compute(
                             satellites = passSatellites,
@@ -551,14 +564,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun askActivities() {
-        if (_ai.value.loading) return
+        if (_ai.value.activityLoading) return
         val settings = settingsStore.settings.value
         if (settings.aiApiKey.isBlank()) {
-            _ai.update { it.copy(error = "先在「我的 → AI 服务」配置 API Key") }
+            _ai.update { it.copy(activityError = "先在「我的 → AI 服务」配置 API Key") }
             return
         }
         viewModelScope.launch {
-            _ai.update { it.copy(loading = true, error = null) }
+            _ai.update { it.copy(activityLoading = true, activityError = null) }
             val result = runCatching {
                 graph.aiClient.researchActivities(
                     settings = settings,
@@ -568,9 +581,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { json ->
                 settingsStore.setAiActivities(json, System.currentTimeMillis())
             }.onFailure { error ->
-                _ai.update { it.copy(error = error.message ?: "AI 卫星活动抓取失败") }
+                _ai.update { it.copy(activityError = error.message ?: "AI 卫星活动抓取失败") }
             }
-            _ai.update { it.copy(loading = false) }
+            _ai.update { it.copy(activityLoading = false) }
         }
+    }
+
+    fun completeOnboarding(callsign: String, grid: String) {
+        val cleanCallsign = callsign.trim()
+        settingsStore.setCallsign(cleanCallsign)
+        val cleanGrid = grid.trim().uppercase()
+        if (cleanGrid.isNotEmpty()) {
+            maidenheadToLatLon(cleanGrid)?.let { (lat, lon) ->
+                settingsStore.setLocation("网格 $cleanGrid", lat, lon, 0.0, "grid")
+            }
+        } else {
+            settingsStore.setLocation("未设置位置", 0.0, 0.0, 0.0, "unset")
+        }
+        settingsStore.setOnboardingCompleted(true)
+        _status.update { it.copy(permissionTick = it.permissionTick + 1) }
     }
 }
