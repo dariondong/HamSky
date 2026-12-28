@@ -69,6 +69,24 @@ fun countdownText(targetMs: Long, nowMs: Long): String {
     }
 }
 
+/** Compact monospace timer for a prominent countdown: MM:SS or HH:MM:SS. */
+fun clockCountdownText(targetMs: Long, nowMs: Long): String {
+    val delta = targetMs - nowMs
+    if (delta <= 0) return "00:00"
+    val seconds = delta / 1000
+    val days = seconds / 86_400
+    val hours = (seconds % 86_400) / 3_600
+    val minutes = (seconds % 3_600) / 60
+    val secs = seconds % 60
+    return when {
+        days > 0 -> "${days}天 ${hours}时"
+        hours > 0 -> String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, secs)
+        else -> String.format(Locale.US, "%02d:%02d", minutes, secs)
+    }
+}
+
+fun remainingClockText(nowMs: Long, endMs: Long): String = clockCountdownText(endMs, nowMs)
+
 fun remainingText(nowMs: Long, endMs: Long): String {
     val delta = endMs - nowMs
     if (delta <= 0) return "即将结束"

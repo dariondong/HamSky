@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,12 +71,12 @@ import dev.dariondong.hamsky.ui.theme.QqViolet
 import dev.dariondong.hamsky.util.PermissionSnapshot
 import dev.dariondong.hamsky.util.addPassToCalendar
 import dev.dariondong.hamsky.util.clockText
-import dev.dariondong.hamsky.util.countdownText
+import dev.dariondong.hamsky.util.clockCountdownText
+import dev.dariondong.hamsky.util.remainingClockText
 import dev.dariondong.hamsky.util.dayLabel
 import dev.dariondong.hamsky.util.durationText
 import dev.dariondong.hamsky.util.elevationText
 import dev.dariondong.hamsky.util.latLonToMaidenhead
-import dev.dariondong.hamsky.util.remainingText
 import java.time.LocalTime
 
 
@@ -456,17 +457,28 @@ private fun HeroCard(
                 QqTag(radio, QqBlue)
             }
             Spacer(Modifier.height(9.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = "${countdownText(pass.aosMs, now)}开始",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = clockCountdownText(pass.aosMs, now),
+                    color = QqBlue,
+                    fontSize = 34.sp,
+                    lineHeight = 36.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "后开始",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "查看卫星  ›",
                     color = QqBlue,
                     style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
         }
@@ -503,13 +515,32 @@ private fun ActivePassHeroRow(
                 QqTag("SSTV", QqViolet)
             }
         }
-        Text(
-            text = "最高 ${elevationText(pass.maxElevation)} · 还剩 ${remainingText(now, pass.losMs)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "最高 ${elevationText(pass.maxElevation)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = remainingClockText(now, pass.losMs),
+                color = QqBlue,
+                fontSize = 26.sp,
+                lineHeight = 28.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "后结束",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
         val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
         if (radio.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
