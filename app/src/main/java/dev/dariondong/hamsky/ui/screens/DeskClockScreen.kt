@@ -171,7 +171,7 @@ fun DeskClockScreen(onClose: () -> Unit) {
                     .fillMaxHeight()
                     .padding(start = 44.dp, top = 36.dp, bottom = 30.dp, end = 20.dp),
             ) {
-                val clockSize = (maxWidth.value / 5.2f).coerceIn(46f, 112f).sp
+                val clockSize = (maxWidth.value / 5.2f).coerceIn(34f, 112f).sp
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.SpaceBetween,
