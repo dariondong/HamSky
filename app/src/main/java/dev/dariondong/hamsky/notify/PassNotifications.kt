@@ -164,9 +164,31 @@ class PassAlarmScheduler(context: Context) {
             }
         }
 
+        val notifiedCurrent = prefs.getString(KEY_CURRENT_NOTIFIED, "")
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toMutableSet()
+            ?: mutableSetOf()
+        if (settings.notifyAtStart) {
+            val currentHighOrbit = passes.filter {
+                it.isHighOrbit && it.noradId in settings.favorites && now in it.aosMs..it.losMs
+            }
+            for (pass in currentHighOrbit) {
+                val key = "${pass.noradId}:${pass.aosMs}"
+                if (key in notifiedCurrent) continue
+                val id = allocateId()
+                if (scheduleOne(id, pass, NotificationContract.ALERT_START, now + 3_000L)) {
+                    scheduledIds += id
+                    notifiedCurrent += key
+                }
+            }
+        }
+
         prefs.edit()
             .putString(KEY_SCHEDULED_IDS, scheduledIds.joinToString(","))
             .putInt(KEY_NEXT_ID, nextId)
+            .putString(KEY_CURRENT_NOTIFIED, notifiedCurrent.takeLast(100).joinToString(","))
             .apply()
 
         // If the app is opened while a followed pass is already underway, start
@@ -251,6 +273,7 @@ class PassAlarmScheduler(context: Context) {
         private const val MAX_PASSES = 48
         private const val KEY_NEXT_ID = "next_alarm_id"
         private const val KEY_SCHEDULED_IDS = "scheduled_ids"
+        private const val KEY_CURRENT_NOTIFIED = "current_notified"
     }
 }
 
