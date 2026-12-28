@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
@@ -124,40 +125,51 @@ private fun ThreeDSatelliteModel(modifier: Modifier) {
         ),
         label = "satellite-3d-yaw",
     )
-    val faces = remember { satelliteFaces() }
     Canvas(modifier) {
         drawCircle(
             color = Color(0xFF102F4D),
             radius = size.minDimension * 0.37f,
             center = center,
         )
-        val scale = size.minDimension * 0.29f
-        val tilt = 0.34f
-        val cosY = cos(yaw)
-        val sinY = sin(yaw)
-        val cosX = cos(tilt)
-        val sinX = sin(tilt)
-        val transformed = faces.map { face ->
-            val points = face.points.map { v ->
-                val x1 = v.x * cosY + v.z * sinY
-                val z1 = -v.x * sinY + v.z * cosY
-                val y1 = v.y * cosX - z1 * sinX
-                val z2 = v.y * sinX + z1 * cosX
-                V3(x1, y1, z2)
-            }
-            val depth = points.sumOf { it.z.toDouble() }.toFloat() / points.size
-            Triple(points, face.color, depth)
-        }.sortedBy { it.third }
-        for ((points, color, _) in transformed) {
-            val path = Path()
-            points.forEachIndexed { index, p ->
-                val x = center.x + p.x * scale
-                val y = center.y - p.y * scale
-                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            path.close()
-            drawPath(path, color)
+        drawSatelliteModel(
+            center = center,
+            scale = size.minDimension * 0.29f,
+            yaw = yaw,
+        )
+    }
+}
+
+/** Shared software-rendered 3D satellite used by the detail hero and desk clock. */
+internal fun DrawScope.drawSatelliteModel(
+    center: Offset,
+    scale: Float,
+    yaw: Float,
+    tilt: Float = 0.34f,
+) {
+    val cosY = cos(yaw)
+    val sinY = sin(yaw)
+    val cosX = cos(tilt)
+    val sinX = sin(tilt)
+    val transformed = satelliteFaces().map { face ->
+        val points = face.points.map { v ->
+            val x1 = v.x * cosY + v.z * sinY
+            val z1 = -v.x * sinY + v.z * cosY
+            val y1 = v.y * cosX - z1 * sinX
+            val z2 = v.y * sinX + z1 * cosX
+            V3(x1, y1, z2)
         }
+        val depth = points.sumOf { it.z.toDouble() }.toFloat() / points.size
+        Triple(points, face.color, depth)
+    }.sortedBy { it.third }
+    for ((points, color, _) in transformed) {
+        val path = Path()
+        points.forEachIndexed { index, p ->
+            val x = center.x + p.x * scale
+            val y = center.y - p.y * scale
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path, color)
     }
 }
 

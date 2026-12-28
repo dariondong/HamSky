@@ -19,7 +19,7 @@ class DeskClockActivity : ComponentActivity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            HamSkyTheme(darkTheme = true) {
+            HamSkyTheme() {
                 DeskClockScreen(onClose = { finish() })
             }
         }

@@ -130,6 +130,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         AboutLine("轨道补充", "SatNOGS TLE")
                         AboutLine("可选账号", "Space-Track")
                         AboutLine("自定义源", "HTTPS TLE/OMM")
+                        AboutLine("3D 地球贴图", "NASA Blue Marble")
                         AboutLine("地图轮廓", "Natural Earth")
                         AboutLine("资讯", "AMSAT · AMSAT-UK")
                     }
