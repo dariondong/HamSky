@@ -50,12 +50,13 @@ class AiClient {
 
     private fun resolveSearchMode(settings: UserSettings): SearchMode {
         val base = settings.aiBaseUrl.trim().lowercase()
+            .ifBlank { "https://api.deepseek.com" }
         val model = settings.aiModel.trim().lowercase()
-        val deepSeek = base.contains("deepseek") || model.startsWith("deepseek")
         return when {
-            deepSeek && (model.isBlank() || model.startsWith("deepseek")) -> SearchMode.DEEPSEEK
-            (base.contains("dashscope") || base.contains("aliyuncs")) &&
-                (model.isBlank() || model.contains("qwen")) -> SearchMode.QWEN
+            base.contains("api.deepseek.com") && (model.isBlank() || model.startsWith("deepseek")) ->
+                SearchMode.DEEPSEEK
+            base.contains("dashscope.aliyuncs.com") && (model.isBlank() || model.contains("qwen")) ->
+                SearchMode.QWEN
             else -> SearchMode.NONE
         }
     }
@@ -76,13 +77,38 @@ class AiClient {
             question = question,
             webSearch = searchMode != SearchMode.NONE,
         )
-        return complete(
-            settings = settings,
-            systemPrompt = if (searchMode == SearchMode.NONE) SYSTEM_PROMPT else WEB_SYSTEM_PROMPT,
-            userPrompt = prompt,
-            maxTokens = if (searchMode == SearchMode.NONE) 600 else 800,
-            searchMode = searchMode,
-        )
+        return try {
+            complete(
+                settings = settings,
+                systemPrompt = if (searchMode == SearchMode.NONE) SYSTEM_PROMPT else WEB_SYSTEM_PROMPT,
+                userPrompt = prompt,
+                maxTokens = if (searchMode == SearchMode.NONE) 600 else 800,
+                searchMode = searchMode,
+            )
+        } catch (first: Exception) {
+            if (searchMode == SearchMode.NONE) throw first
+            // Some compatible services advertise DeepSeek/Qwen model names but do
+            // not implement their server-side search fields. Fall back to a plain
+            // chat completion instead of leaving the panel empty.
+            try {
+                complete(
+                    settings = settings,
+                    systemPrompt = SYSTEM_PROMPT,
+                    userPrompt = buildUserPrompt(
+                        settings = settings,
+                        snapshot = snapshot,
+                        passes = passes,
+                        nowMs = nowMs,
+                        question = question,
+                        webSearch = false,
+                    ),
+                    maxTokens = 600,
+                    searchMode = SearchMode.NONE,
+                )
+            } catch (_: Exception) {
+                throw first
+            }
+        }
     }
 
     suspend fun translateNews(
@@ -145,7 +171,6 @@ class AiClient {
                     "tools",
                     buildJsonArray {
                         addJsonObject { put("type", "deepseek_web_search") }
-                        addJsonObject { put("type", "deepseek_read_url") }
                     },
                 )
                 SearchMode.QWEN -> put("enable_search", true)
@@ -164,13 +189,20 @@ class AiClient {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
+                    val detail = runCatching {
+                        val obj = json.parseToJsonElement(body).jsonObject
+                        (obj["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+                            ?: obj["message"]?.jsonPrimitive?.contentOrNull)
+                            ?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                    val fallbackMessage = when (response.code) {
+                        401, 403 -> "AI 服务鉴权失败，请检查 API Key"
+                        404 -> "AI 接口地址不正确，请检查 Base URL"
+                        429 -> "AI 服务请求过于频繁或额度不足"
+                        else -> "AI 服务返回 HTTP ${response.code}"
+                    }
                     throw AiException(
-                        when (response.code) {
-                            401, 403 -> "AI 服务鉴权失败，请检查 API Key"
-                            404 -> "AI 接口地址不正确，请检查 Base URL"
-                            429 -> "AI 服务请求过于频繁或额度不足"
-                            else -> "AI 服务返回 HTTP ${response.code}"
-                        },
+                        if (detail == null) fallbackMessage else "$fallbackMessage：${detail.take(160)}",
                     )
                 }
                 body
