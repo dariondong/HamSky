@@ -524,36 +524,35 @@ private fun ActivePassHeroRow(
                 QqTag("SSTV", QqViolet)
             }
         }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = "最高 ${elevationText(pass.maxElevation)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = remainingClockText(now, pass.losMs),
-                color = QqGreen,
-                fontSize = 26.sp,
-                lineHeight = 28.sp,
-                fontFamily = SharpFontFamily,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = "后结束",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(bottom = 3.dp),
-            )
-        }
+        Text(
+            text = "最高 ${elevationText(pass.maxElevation)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
         if (radio.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             QqTag(radio, QqBlue)
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = remainingClockText(now, pass.losMs),
+                color = QqGreen,
+                fontSize = 34.sp,
+                lineHeight = 36.sp,
+                fontFamily = SharpFontFamily,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "后结束",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
         }
         Spacer(Modifier.height(6.dp))
         val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
