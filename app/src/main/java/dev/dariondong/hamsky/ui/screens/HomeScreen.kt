@@ -105,10 +105,27 @@ fun HomeScreen(
             .groupBy { it.noradId }
             .mapValues { (_, list) -> list.minByOrNull { it.aosMs } }
     }
-    val upcoming = remember(ui.passes, now, settings.favorites) {
+    val favoritePasses = remember(ui.passes, settings.favorites) {
+        ui.passes.filter { it.noradId in settings.favorites }
+    }
+    val currentNorads = remember(favoritePasses, now) {
+        favoritePasses.filter { now in it.aosMs..it.losMs }.map { it.noradId }.toSet()
+    }
+    val heroNextKey = remember(favoritePasses, currentNorads, now) {
+        if (currentNorads.isNotEmpty()) {
+            null
+        } else {
+            favoritePasses.filter { it.aosMs > now }
+                .minByOrNull { it.aosMs }
+                ?.let { it.noradId to it.aosMs }
+        }
+    }
+    val upcoming = remember(ui.passes, now, settings.favorites, currentNorads, heroNextKey) {
         ui.passes.filter {
             it.noradId in settings.favorites &&
                 !it.isHighOrbit &&
+                it.noradId !in currentNorads &&
+                (heroNextKey == null || (it.noradId to it.aosMs) != heroNextKey) &&
                 it.aosMs > now &&
                 it.aosMs <= now + 24 * 60 * 60 * 1000L
         }
@@ -202,8 +219,10 @@ fun HomeScreen(
                     Text(
                         text = when {
                             settings.favorites.isEmpty() -> "关注卫星后，这里只显示它们的过境。"
-                            ui.passesReady -> "未来 24 小时，关注的卫星没有高于 ${settings.minElevation}° 的过境。"
-                            else -> "正在计算未来 24 小时的过境…"
+                            !ui.passesReady -> "正在计算未来 24 小时的过境…"
+                            currentNorads.isNotEmpty() || heroNextKey != null ->
+                                "没有更多过境。"
+                            else -> "未来 24 小时，关注的卫星没有高于 ${settings.minElevation}° 的过境。"
                         },
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodySmall,
@@ -393,9 +412,7 @@ private fun HeroCard(
                     )
                 }
             }
-            if (activeNow) {
-                QqTag("LIVE", QqGreen, filled = true)
-            } else {
+            if (!activeNow) {
                 if (pass != null && pass.noradId in aiFlaggedNorads) {
                     QqTag("AI", QqViolet)
                     Spacer(Modifier.width(6.dp))
@@ -419,16 +436,6 @@ private fun HeroCard(
                 if (index != currentPasses.lastIndex) {
                     Spacer(Modifier.height(10.dp))
                 }
-            }
-            if (next != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "下一场：${next.satelliteName} · ${next.aosMs.dayLabel(now)} ${next.aosMs.clockText()} 开始",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         } else if (pass == null) {
             Text(
