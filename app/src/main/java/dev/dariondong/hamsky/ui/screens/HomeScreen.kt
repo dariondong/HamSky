@@ -155,7 +155,7 @@ fun HomeScreen(
 
         item(key = "hero") {
             HeroCard(
-                passes = ui.passes.filter { it.noradId in settings.favorites && !it.isHighOrbit },
+                passes = ui.passes.filter { it.noradId in settings.favorites },
                 favorites = settings.favorites,
                 aiFlaggedNorads = ui.aiFlaggedNorads,
                 passesReady = ui.passesReady,
@@ -343,25 +343,24 @@ private fun HeroCard(
     onOpenSatellite: (Int) -> Unit,
 ) {
     val now by rememberNow(intervalMs = 1_000L)
-    val current = remember(passes, favorites, now) {
+    val currentPasses = remember(passes, favorites, now) {
         passes
             .filter { now in it.aosMs..it.losMs }
             .sortedWith(
                 compareByDescending<PassWindow> { it.noradId in favorites }
                     .thenByDescending { it.maxElevation },
             )
-            .firstOrNull()
     }
     val next = remember(passes, now) {
         passes.filter { it.aosMs > now }.minByOrNull { it.aosMs }
     }
-    val pass = current ?: next
-    val activeNow = current != null
+    val pass = currentPasses.firstOrNull() ?: next
+    val activeNow = currentPasses.isNotEmpty()
     val hasFavorites = favorites.isNotEmpty()
     val status = when {
         !passesReady -> "正在计算星空"
         !hasFavorites -> "只显示关注的卫星"
-        activeNow -> "正在过境"
+        activeNow -> "正在过境 · ${currentPasses.size} 颗"
         pass != null -> "下一场过境"
         else -> "静候下一颗卫星"
     }
@@ -377,34 +376,65 @@ private fun HeroCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (activeNow) QqGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = when {
-                        pass != null -> pass.satelliteName
-                        !hasFavorites -> "还没有关注卫星"
-                        passesReady -> "没有过境"
-                        else -> "请稍候…"
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (pass != null && pass.noradId in aiFlaggedNorads) {
-                QqTag("AI", QqViolet)
-                Spacer(Modifier.width(6.dp))
-            }
-            if (pass?.hasSstv == true) {
-                QqTag("SSTV", QqViolet)
-                Spacer(Modifier.width(6.dp))
+                if (activeNow) {
+                    Text(
+                        text = "关注卫星正在同时过境",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = when {
+                            pass != null -> pass.satelliteName
+                            !hasFavorites -> "还没有关注卫星"
+                            passesReady -> "没有过境"
+                            else -> "请稍候…"
+                        },
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (activeNow) {
                 QqTag("LIVE", QqGreen, filled = true)
+            } else {
+                if (pass != null && pass.noradId in aiFlaggedNorads) {
+                    QqTag("AI", QqViolet)
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (pass?.hasSstv == true) {
+                    QqTag("SSTV", QqViolet)
+                    Spacer(Modifier.width(6.dp))
+                }
             }
         }
 
         Spacer(Modifier.height(8.dp))
-        if (pass == null) {
+        if (activeNow) {
+            currentPasses.forEachIndexed { index, currentPass ->
+                ActivePassHeroRow(
+                    pass = currentPass,
+                    now = now,
+                    aiFlagged = currentPass.noradId in aiFlaggedNorads,
+                    onOpenSatellite = onOpenSatellite,
+                )
+                if (index != currentPasses.lastIndex) {
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            if (next != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "下一场：${next.satelliteName} · ${next.aosMs.dayLabel(now)} ${next.aosMs.clockText()} 开始",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else if (pass == null) {
             Text(
                 text = when {
                     !hasFavorites -> "先到卫星库挑几颗要守听的卫星，首页只显示关注的卫星过境。"
@@ -432,57 +462,86 @@ private fun HeroCard(
                 QqTag(radio, QqBlue)
             }
             Spacer(Modifier.height(9.dp))
-            if (activeNow) {
-                val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
-                val progress by animateFloatAsState(
-                    targetValue = fraction,
-                    animationSpec = tween(700),
-                    label = "passProgress",
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${countdownText(pass.aosMs, now)}开始",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(QqBlue),
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "还剩 ${remainingText(now, pass.losMs)}",
-                        color = QqBlue,
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "查看卫星  ›",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${countdownText(pass.aosMs, now)}开始",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "查看卫星  ›",
-                        color = QqBlue,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "查看卫星  ›",
+                    color = QqBlue,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ActivePassHeroRow(
+    pass: PassWindow,
+    now: Long,
+    aiFlagged: Boolean,
+    onOpenSatellite: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenSatellite(pass.noradId) }
+            .padding(vertical = 2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = pass.satelliteName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (aiFlagged) {
+                Spacer(Modifier.width(6.dp))
+                QqTag("AI", QqViolet)
+            }
+            if (pass.hasSstv) {
+                Spacer(Modifier.width(6.dp))
+                QqTag("SSTV", QqViolet)
+            }
+        }
+        Text(
+            text = "最高 ${elevationText(pass.maxElevation)} · 还剩 ${remainingText(now, pass.losMs)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val radio = listOfNotNull(pass.frequencyLabel, pass.mode).joinToString(" ")
+        if (radio.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            QqTag(radio, QqBlue)
+        }
+        Spacer(Modifier.height(6.dp))
+        val fraction = ((now - pass.aosMs).toFloat() / pass.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val progress by animateFloatAsState(
+            targetValue = fraction,
+            animationSpec = tween(700),
+            label = "passProgress",
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(5.dp)
+                    .clip(CircleShape)
+                    .background(QqBlue),
+            )
         }
     }
 }

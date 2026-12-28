@@ -80,12 +80,6 @@ fun SatelliteVisual(
     ) {
         if (kind == SatelliteVisualKind.AMATEUR || kind == SatelliteVisualKind.OTHER) {
             ThreeDSatelliteModel(Modifier.fillMaxSize())
-            Text(
-                text = "3D",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF6FD0FF),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            )
         } else {
             ConstellationBadge(kind)
         }
